@@ -17,7 +17,7 @@ export default async function PageSeoPage() {
     return { type, rows: snap.docs.map((doc) => {
       const data = doc.data();
       const seo = (data.seo ?? {}) as Record<string, unknown>;
-      return { id: doc.id, title: String(data.title ?? data.name ?? doc.id), slug: String(data.slug ?? doc.id), seoTitle: String(seo.title ?? ""), description: String(seo.description ?? ""), ogImage: String(seo.ogImage ?? ""), instagramUrl: String(data.instagramUrl ?? ""), mediaRatio: String(data.mediaRatio ?? "4 / 5"), mediaDescription: String(seo.description ?? "") };
+      return { id: doc.id, title: String(data.title ?? data.name ?? doc.id), slug: String(data.slug ?? doc.id), seoTitle: String(seo.title ?? ""), description: String(seo.description ?? ""), ogImage: String(seo.ogImage ?? ""), instagramUrl: String(data.instagramUrl ?? ""), mediaRatio: String(data.mediaRatio ?? "4 / 5"), mediaDescription: String(seo.description ?? ""), mediaUrl: String(data.cover ?? data.image ?? "") };
     }) };
   }));
   const total = groups.reduce((n, g) => n + g.rows.length, 0);
@@ -40,7 +40,7 @@ export default async function PageSeoPage() {
           <td>{row.ogImage ? "Tersedia" : "Belum diisi"}</td>
           <td><Link className="adm-btn adm-btn-sm" href={type === "certifications" ? `/admin/content/certifications/${row.id}` : `/admin/content/${type}/${row.id}`}>Edit SEO</Link></td>
         </tr>
-        {type !== "certifications" ? <tr key={`${row.id}-media`}><td colSpan={5}><PageSeoMediaEditor type={type} id={row.id} instagramUrl={row.instagramUrl} mediaRatio={row.mediaRatio} description={row.mediaDescription} /></td></tr> : null}
+        {type !== "certifications" ? <tr key={`${row.id}-media`}><td colSpan={5}><PageSeoMediaEditor type={type} id={row.id} instagramUrl={row.instagramUrl} mediaRatio={row.mediaRatio} description={row.mediaDescription} mediaUrl={row.mediaUrl} /></td></tr> : null}
       </Fragment>)}</tbody>
       </table></div>}
     </LiquidGlass>)}
