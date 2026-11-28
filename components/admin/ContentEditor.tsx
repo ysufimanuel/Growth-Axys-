@@ -66,6 +66,9 @@ export function ContentEditor({ type, singular, doc, caps }: Props) {
   const [formError, setFormError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [instagramUrl, setInstagramUrl] = useState(String(initial.instagramUrl || ""));
+  const [importingInstagram, setImportingInstagram] = useState(false);
+  const [instagramError, setInstagramError] = useState("");
   const [confirm, setConfirm] = useState<null | { kind: "slug" | Status | "delete" }>(null);
 
   const status = doc?.publishStatus ?? "draft";
@@ -73,6 +76,18 @@ export function ContentEditor({ type, singular, doc, caps }: Props) {
   const dirty = JSON.stringify(values) !== JSON.stringify(initial);
   const fields = FIELDS[type].filter((f) => !f.superOnly || caps.isSuper);
   const groups = (Object.keys(GROUPS) as FieldDef["group"][]).map((g) => ({ g, fields: fields.filter((f) => f.group === g) })).filter((x) => x.fields.length);
+
+  async function importInstagram() {
+    setInstagramError(""); setImportingInstagram(true);
+    try {
+      const result = await adminFetch<{ url: string }>("/api/admin/instagram/import", { method: "POST", body: { url: instagramUrl.trim() } });
+      if (!result.ok || !result.data) throw new Error(result.error || "URL Instagram tidak valid.");
+      setValues((current) => ({ ...current, instagramUrl: result.data!.url, mediaRatio: current.mediaRatio || "4 / 5" }));
+      setInstagramUrl(result.data.url);
+      toast("ok", "URL Instagram ditambahkan. Tempel caption secara manual pada uraian konten atau deskripsi SEO.");
+    } catch (error) { setInstagramError(error instanceof Error ? error.message : "Validasi URL Instagram gagal."); }
+    finally { setImportingInstagram(false); }
+  }
 
   async function save(redirectConfirmed = false) {
     const errs = validateForm(type, values, { isSuper: caps.isSuper });
@@ -138,6 +153,11 @@ export function ContentEditor({ type, singular, doc, caps }: Props) {
         </div>
       ) : null}
 
+      {type !== "certifications" ? <section className="adm-card" style={{ padding: "1rem", marginBottom: "1rem" }}>
+        <h2>Impor dari Instagram</h2><p className="adm-hint">Tempel link postingan publik, Reel, atau video untuk menyimpan URL media.</p>
+        <div className="adm-actions" style={{ alignItems: "end", gap: ".75rem" }}><div className="adm-field" style={{ flex: 1 }}><label htmlFor="instagram-import-url">Link postingan Instagram</label><input id="instagram-import-url" type="url" value={instagramUrl} onChange={(e) => setInstagramUrl(e.target.value)} placeholder="https://www.instagram.com/p/.../" /></div><button type="button" className="adm-btn adm-btn-primary" disabled={importingInstagram || !instagramUrl.trim() || readOnly} onClick={() => void importInstagram()}>{importingInstagram ? "Mengambil…" : "Ambil postingan"}</button></div>
+        {instagramError ? <p className="adm-field-error" role="alert">{instagramError}</p> : null}<p className="adm-hint">Caption tidak diambil otomatis. Tempel caption secara manual pada uraian konten atau deskripsi SEO.</p>
+      </section> : null}
       <form className="adm-form" onSubmit={onSubmit} noValidate>
         {groups.map(({ g, fields: fs }) => (
           <fieldset key={g} className="adm-fieldset" disabled={readOnly}>
