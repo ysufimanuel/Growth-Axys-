@@ -13,11 +13,11 @@ npm run build
 ```
 Tanpa kredensial Firebase Admin, situs tetap berjalan: daftar proyek/artikel kosong (empty state + `noindex`).
 
-## Impor Instagram di CMS
-- Admin dapat menempel URL postingan, Reel, atau video (`/p/`, `/reel/`, `/tv/`) pada editor proyek, layanan, atau artikel.
-- Endpoint server memakai Meta Instagram oEmbed. Isi `INSTAGRAM_OEMBED_TOKEN` di Vercel Project Settings → Environment Variables (Production/Preview sesuai kebutuhan). Token hanya dibaca server dan tidak boleh memakai prefix `NEXT_PUBLIC_`.
-- Caption diisi dari field `title` yang dikembalikan Meta oEmbed jika tersedia; Meta tidak selalu mengembalikan caption. Dalam kondisi itu, URL dan embed tetap disimpan dan deskripsi dapat diisi manual.
-- Thumbnail disimpan sebagai URL gambar untuk kartu/metadata; halaman detail menampilkan embed Instagram. Rasio media dapat dipilih di editor, tetapi rasio asli konten di dalam embed tetap dikendalikan Instagram.
+## Media Instagram di CMS
+- Admin dapat menempel URL postingan publik, Reel, atau video (`/p/`, `/reel/`, `/tv/`) dari halaman **SEO halaman**.
+- CMS memvalidasi URL lalu menyimpan link dan rasio media. Halaman publik menampilkan postingan melalui Instagram embed.
+- Caption tidak diambil melalui oEmbed. Tempel caption secara manual pada field **Deskripsi SEO / caption**; untuk uraian panjang gunakan editor konten.
+- Tidak diperlukan `INSTAGRAM_OEMBED_TOKEN` untuk alur embed ini. Rasio mengatur container media, sedangkan tampilan internal embed tetap dikendalikan Instagram.
 
 ## Struktur singkat
 - `app/(public)` halaman publik · `app/admin` login + area terproteksi · `app/api` endpoint server
