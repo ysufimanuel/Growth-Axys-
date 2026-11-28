@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -61,11 +60,7 @@ export default async function ServiceDetailPage({ params }: Props) {
       <section className="section">
         <div className="container detail-layout">
           <div className="prose">
-            {s.instagramUrl ? <div style={{ maxWidth: 560, marginBottom: "1.5rem", aspectRatio: s.mediaRatio || "4 / 5", overflow: "hidden" }}><Media url={s.instagramUrl} alt={s.title} ratio={s.mediaRatio || "4 / 5"} /></div> : s.image ? (
-              <div style={{ position: "relative", aspectRatio: s.mediaRatio || "16 / 9", marginBottom: "1.5rem", overflow: "hidden" }}>
-                <Image src={s.image} alt={s.imageAlt || s.title} fill sizes="(max-width: 900px) 100vw, 60vw" style={{ objectFit: "cover" }} priority />
-              </div>
-            ) : null}
+            {s.image ? <div style={{ maxWidth: 560, marginBottom: "1.5rem", aspectRatio: s.mediaRatio || "16 / 9", overflow: "hidden" }}><Media url={s.image} alt={s.imageAlt || s.title} ratio={s.mediaRatio || "16 / 9"} priority /></div> : null}
             <h2>Ruang lingkup</h2>
             {paragraphs.map((p, i) => (
               <p key={i}>{p}</p>
