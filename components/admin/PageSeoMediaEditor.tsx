@@ -39,8 +39,8 @@ export function PageSeoMediaEditor({ type, id, instagramUrl: initialInstagramUrl
       }
       const mediaField = type === "projects" ? "cover" : "image";
       const body = {
-        [mediaField]: mediaUrl.trim(),
-        instagramUrl: normalizedInstagramUrl,
+        ...(mediaUrl.trim() ? { [mediaField]: mediaUrl.trim() } : {}),
+        ...(normalizedInstagramUrl ? { instagramUrl: normalizedInstagramUrl } : {}),
         mediaRatio: ratio,
         seo: { description: description.trim() },
       };
