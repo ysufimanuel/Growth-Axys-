@@ -21,7 +21,7 @@ function normalizeInstagramUrl(raw: string) {
   if (!match) {
     throw new HttpError(400, "Link harus berupa postingan, Reel, atau video Instagram.");
   }
-  return \`https://www.instagram.com/\${match[1]}/\${match[2]}/\`;
+  return "https://www.instagram.com/" + match[1] + "/" + match[2] + "/";
 }
 
 /**
@@ -31,8 +31,8 @@ function normalizeInstagramUrl(raw: string) {
  */
 export const POST = handle(async (req: Request) => {
   const actor = await requireActor(req, { permission: "content.edit" });
-  rateLimit(\`instagram-import:\${actor.uid}\`, 15, 60_000);
+  rateLimit("instagram-import:" + actor.uid, 15, 60_000);
   const input = await readBody(req, inputSchema);
   const url = normalizeInstagramUrl(input.url);
-  return json({ url, embedUrl: \`\${url}embed/\` });
+  return json({ url, embedUrl: url + "embed/" });
 });
