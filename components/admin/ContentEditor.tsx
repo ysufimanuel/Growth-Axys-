@@ -80,14 +80,12 @@ export function ContentEditor({ type, singular, doc, caps }: Props) {
   async function importInstagram() {
     setInstagramError(""); setImportingInstagram(true);
     try {
-      const result = await adminFetch<{ url: string; caption: string; thumbnailUrl?: string }>("/api/admin/instagram/import", { method: "POST", body: { url: instagramUrl.trim() } });
-      if (!result.ok || !result.data) throw new Error(result.error || "Postingan Instagram gagal diimpor.");
-      const caption = result.data.caption || "";
-      setValues((current) => ({ ...current, instagramUrl: result.data!.url, mediaRatio: current.mediaRatio || "4 / 5",
-        ...(type === "projects" ? { scope: caption || current.scope, cover: result.data!.thumbnailUrl || current.cover } : type === "articles" ? { content: caption || current.content, excerpt: caption.slice(0, 400) || current.excerpt, image: result.data!.thumbnailUrl || current.image } : { content: caption || current.content, image: result.data!.thumbnailUrl || current.image }) }));
+      const result = await adminFetch<{ url: string }>("/api/admin/instagram/import", { method: "POST", body: { url: instagramUrl.trim() } });
+      if (!result.ok || !result.data) throw new Error(result.error || "URL Instagram tidak valid.");
+      setValues((current) => ({ ...current, instagramUrl: result.data!.url, mediaRatio: current.mediaRatio || "4 / 5" }));
       setInstagramUrl(result.data.url);
-      toast("ok", caption ? "Link diimpor dan caption dimasukkan ke deskripsi." : "Link diimpor. Caption tidak tersedia dari Meta, isi deskripsi manual.");
-    } catch (error) { setInstagramError(error instanceof Error ? error.message : "Impor Instagram gagal."); }
+      toast("ok", "URL Instagram ditambahkan. Tempel caption secara manual pada uraian konten atau deskripsi SEO.");
+    } catch (error) { setInstagramError(error instanceof Error ? error.message : "Validasi URL Instagram gagal."); }
     finally { setImportingInstagram(false); }
   }
 
@@ -156,9 +154,9 @@ export function ContentEditor({ type, singular, doc, caps }: Props) {
       ) : null}
 
       {type !== "certifications" ? <section className="adm-card" style={{ padding: "1rem", marginBottom: "1rem" }}>
-        <h2>Impor dari Instagram</h2><p className="adm-hint">Tempel link postingan, Reel, atau video Instagram untuk mengisi URL media dan deskripsi.</p>
+        <h2>Impor dari Instagram</h2><p className="adm-hint">Tempel link postingan publik, Reel, atau video untuk menyimpan URL media.</p>
         <div className="adm-actions" style={{ alignItems: "end", gap: ".75rem" }}><div className="adm-field" style={{ flex: 1 }}><label htmlFor="instagram-import-url">Link postingan Instagram</label><input id="instagram-import-url" type="url" value={instagramUrl} onChange={(e) => setInstagramUrl(e.target.value)} placeholder="https://www.instagram.com/p/.../" /></div><button type="button" className="adm-btn adm-btn-primary" disabled={importingInstagram || !instagramUrl.trim() || readOnly} onClick={() => void importInstagram()}>{importingInstagram ? "Mengambil…" : "Ambil postingan"}</button></div>
-        {instagramError ? <p className="adm-field-error" role="alert">{instagramError}</p> : null}<p className="adm-hint">Caption hanya dapat diisi otomatis jika Meta mengembalikannya melalui oEmbed.</p>
+        {instagramError ? <p className="adm-field-error" role="alert">{instagramError}</p> : null}<p className="adm-hint">Caption tidak diambil otomatis. Tempel caption secara manual pada uraian konten atau deskripsi SEO.</p>
       </section> : null}
       <form className="adm-form" onSubmit={onSubmit} noValidate>
         {groups.map(({ g, fields: fs }) => (
