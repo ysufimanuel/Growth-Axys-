@@ -308,3 +308,13 @@ The redesign is ready when:
 - Animations are short, purposeful, performant, and disabled for reduced-motion users.
 - Existing server-side permission checks and data behavior remain intact.
 - Typecheck, tests, and production build pass.
+
+## Pembaruan: editor ramah pemula, Instagram media-only, rasio, mobile ringkas
+
+Temuan audit & perbaikan:
+- **Rasio tidak berfungsi di situs publik**: CSS memaksa tinggi tetap (cover 480/280px, galeri 150px) yang menimpa `aspect-ratio`. Kini rasio dari `mediaSettings.ratio` (Auto, 1:1, 4:5, 3:4, 4:3, 3:2, 16:10, 16:9, 9:16) dipakai apa adanya.
+- **Link Instagram** (post/Reels, boleh tanpa skema dan dengan `?igsh=`) dirapikan saat ditempel dan hanya menampilkan foto/video: iframe `/embed/` (tanpa keterangan) digeser dan dipotong oleh `.ig-media`. Bila tampilan embed Instagram berubah, sesuaikan `--ig-head` / `--ig-foot` di `site.css` dan `editor.css`. Kartu/daftar hanya memuat ubin ringan, bukan widget.
+- Layanan & Artikel memakai `<Media>` (sebelumnya `next/image` yang gagal untuk host selain Unsplash). Link Instagram/video tidak masuk Open Graph / JSON-LD (`imageOnly`).
+- Editor: tab Isi/Detail/Media/SEO (titik merah bila ada error), panduan 4 langkah, kelengkapan live, pratinjau Google + penghitung karakter, tombol "Pakai judul konten"/"Buat dari isi konten", galeri bergambar (tambah/urut/hapus), pemilih rasio visual, penanda perubahan belum disimpan, menu "Lainnya".
+- Halaman SEO: ringkasan, filter "Perlu diperbaiki", chip per halaman, tombol Perbaiki.
+- Mobile: `compact.css` (topbar, padding, tipografi, filter, tombol; input 16px agar tidak zoom di iOS).
