@@ -1,9 +1,10 @@
-import Image from "next/image";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { JsonLd } from "../../../../components/JsonLd";
+import { Media } from "../../../../components/Media";
 import { PageHero } from "../../../../components/PageHero";
 import { isThinContent } from "../../../../lib/core/content-checks";
+import { imageOnly } from "../../../../lib/core/media";
 import { articleJsonLd } from "../../../../lib/core/jsonld";
 import { toParagraphs } from "../../../../lib/core/normalize";
 import { findRedirect, getArticle, getArticles } from "../../../../lib/data/content";
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: a.title,
     description: a.excerpt || excerpt(a.content),
     path: `/artikel/${a.slug}`,
-    image: a.image || undefined,
+    image: imageOnly(a.image),
     seo: a.seo,
     type: "article",
     publishedTime: a.publishedAt ? new Date(a.publishedAt).toISOString() : undefined,
@@ -54,7 +55,7 @@ export default async function ArticlePage({ params }: Props) {
           headline: a.title,
           description: a.excerpt || undefined,
           url: absoluteUrl(`/artikel/${a.slug}`),
-          image: a.image || undefined,
+          image: imageOnly(a.image),
           author: a.authorName || undefined,
           publisher: site.name,
           datePublished: iso(a.publishedAt),
@@ -79,8 +80,8 @@ export default async function ArticlePage({ params }: Props) {
             {a.reviewerName ? ` · Ditinjau oleh ${a.reviewerName}${a.reviewedAt ? ` (${fmt(a.reviewedAt)})` : ""}` : ""}
           </p>
           {a.image ? (
-            <div style={{ position: "relative", aspectRatio: "16 / 9", marginBottom: "1.5rem", overflow: "hidden" }}>
-              <Image src={a.image} alt={a.imageAlt || a.title} fill sizes="(max-width: 900px) 100vw, 780px" style={{ objectFit: "cover" }} priority />
+            <div style={{ marginBottom: "1.5rem", overflow: "hidden" }}>
+              <Media url={a.image} alt={a.imageAlt || a.title} fallbackRatio="16 / 9" sizes="(max-width: 900px) 100vw, 780px" priority />
             </div>
           ) : null}
           {toParagraphs(a.content).map((p, i) => (

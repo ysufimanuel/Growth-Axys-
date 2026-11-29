@@ -1,8 +1,10 @@
 // Definisi field editor CMS + konversi form <-> payload API (murni, diuji).
 // Aturan ini MENCERMINKAN lib/server/content-schemas.ts untuk umpan balik cepat; server tetap otoritas.
+import { cleanPastedUrl, MEDIA_RATIOS } from "./media.ts";
+
 export type ContentType = "projects" | "services" | "articles" | "certifications";
 
-export type FieldKind = "text" | "textarea" | "url" | "number" | "select" | "checkbox" | "lines" | "sources" | "date";
+export type FieldKind = "text" | "textarea" | "url" | "media" | "gallery" | "ratio" | "number" | "select" | "checkbox" | "lines" | "sources" | "date";
 
 export interface FieldDef {
   name: string; // nama field; "seo.title" = field bersarang
@@ -16,13 +18,15 @@ export interface FieldDef {
   /** Hanya Superadmin yang boleh mengubah (canonical/noindex). */
   superOnly?: boolean;
   span?: boolean;
+  /** Contoh isian (placeholder) agar pengguna baru tahu format yang diharapkan. */
+  placeholder?: string;
 }
 
 const seoFields: FieldDef[] = [
-  { name: "seo.title", label: "Judul SEO", kind: "text", max: 120, group: "seo", hint: "Maks. 120 karakter. Kosong = memakai judul konten." },
-  { name: "seo.description", label: "Deskripsi SEO", kind: "textarea", max: 300, group: "seo", span: true, hint: "Sekitar 140–160 karakter paling baik." },
-  { name: "seo.ogImage", label: "Gambar Open Graph (URL HTTPS)", kind: "url", group: "seo" },
-  { name: "seo.canonical", label: "Canonical (URL HTTPS)", kind: "url", group: "seo", superOnly: true, hint: "Hanya Superadmin." },
+  { name: "seo.title", label: "Judul di Google", kind: "text", max: 120, group: "seo", span: true, placeholder: "Kosong = memakai judul konten", hint: "Ideal 50–60 karakter. Muat penuh di hasil pencarian." },
+  { name: "seo.description", label: "Deskripsi di Google", kind: "textarea", max: 300, group: "seo", span: true, placeholder: "Satu–dua kalimat yang menjelaskan isi halaman ini", hint: "Ideal 140–160 karakter. Ini yang dibaca calon pengunjung sebelum mengklik." },
+  { name: "seo.ogImage", label: "Gambar saat dibagikan (WhatsApp, Facebook, dll.)", kind: "media", group: "seo", span: true, placeholder: "https://…/gambar.jpg", hint: "Gambar landscape rasio 1.91:1 (mis. 1200×630) paling rapi. Kosong = memakai gambar utama konten." },
+  { name: "seo.canonical", label: "Canonical (URL HTTPS)", kind: "url", group: "seo", superOnly: true, hint: "Alamat utama halaman jika ada duplikat. Hanya Superadmin." },
   { name: "seo.noindex", label: "Jangan diindeks mesin pencari (noindex)", kind: "checkbox", group: "seo", superOnly: true, hint: "Hanya Superadmin." },
 ];
 
@@ -37,8 +41,9 @@ export const FIELDS: Record<ContentType, FieldDef[]> = {
     { name: "owner", label: "Pemberi kerja", kind: "text", max: 160, group: "detail", hint: "Tampilkan hanya jika ada persetujuan publikasi (NDA)." },
     { name: "value", label: "Nilai proyek", kind: "text", max: 80, group: "detail" },
     { name: "scope", label: "Lingkup pekerjaan", kind: "textarea", max: 50000, group: "main", span: true, hint: "Teks polos. Pisahkan paragraf dengan baris kosong. HTML tidak dirender." },
-    { name: "cover", label: "Gambar sampul (URL HTTPS)", kind: "url", group: "media" },
-    { name: "gallery", label: "Galeri (satu URL HTTPS per baris)", kind: "lines", group: "media", span: true },
+    { name: "cover", label: "Media utama (foto/video/link Instagram)", kind: "media", group: "media", span: true, placeholder: "Tempel link foto, video, YouTube, atau postingan Instagram", hint: "Link Instagram hanya menampilkan foto/videonya, bukan seluruh widget." },
+    { name: "gallery", label: "Galeri dokumentasi", kind: "gallery", group: "media", span: true, hint: "Tambah satu per satu atau tempel beberapa link sekaligus (satu per baris). Maks. 40." },
+    { name: "mediaSettings.ratio", label: "Rasio tampilan media", kind: "ratio", group: "media", span: true, hint: "Berlaku untuk media utama dan galeri di halaman proyek. Pratinjau di atas langsung mengikuti pilihan Anda." },
     { name: "mediaSettings.autoplay", label: "Autoplay media", kind: "checkbox", group: "media", hint: "Putar media otomatis saat detail proyek dibuka. Browser dapat membatasi autoplay." },
     { name: "mediaSettings.muted", label: "Mute media", kind: "checkbox", group: "media", hint: "Matikan suara agar autoplay lebih kompatibel di HP." },
     ...seoFields,
@@ -49,8 +54,8 @@ export const FIELDS: Record<ContentType, FieldDef[]> = {
     { name: "summary", label: "Ringkasan", kind: "textarea", max: 400, group: "main", span: true },
     { name: "content", label: "Uraian layanan", kind: "textarea", max: 50000, group: "main", span: true, hint: "Teks polos; paragraf dipisah baris kosong." },
     { name: "bullets", label: "Poin layanan (satu per baris)", kind: "lines", max: 200, group: "detail", span: true },
-    { name: "image", label: "Gambar (URL HTTPS)", kind: "url", group: "media" },
-    { name: "imageAlt", label: "Teks alternatif gambar", kind: "text", max: 200, group: "media", hint: "Wajib agar gambar dapat diakses pembaca layar." },
+    { name: "image", label: "Gambar utama (foto atau link Instagram)", kind: "media", group: "media", span: true, placeholder: "https://…/gambar.jpg", hint: "Rasio 16:9 ditampilkan penuh di halaman layanan." },
+    { name: "imageAlt", label: "Deskripsi gambar (alt text)", kind: "text", max: 200, group: "media", span: true, placeholder: "Mis. Pekerja memasang rangka baja gedung", hint: "Dibaca pembaca layar dan membantu SEO gambar." },
     ...seoFields,
   ],
   articles: [
@@ -58,8 +63,8 @@ export const FIELDS: Record<ContentType, FieldDef[]> = {
     { name: "slug", label: "Slug URL", kind: "text", max: 80, group: "main" },
     { name: "excerpt", label: "Ringkasan", kind: "textarea", max: 400, group: "main", span: true },
     { name: "content", label: "Isi artikel", kind: "textarea", max: 50000, group: "main", span: true, hint: "Teks polos; paragraf dipisah baris kosong." },
-    { name: "image", label: "Gambar (URL HTTPS)", kind: "url", group: "media" },
-    { name: "imageAlt", label: "Teks alternatif gambar", kind: "text", max: 200, group: "media" },
+    { name: "image", label: "Gambar utama (foto atau link Instagram)", kind: "media", group: "media", span: true, placeholder: "https://…/gambar.jpg" },
+    { name: "imageAlt", label: "Deskripsi gambar (alt text)", kind: "text", max: 200, group: "media", span: true, placeholder: "Jelaskan isi gambar dalam satu kalimat" },
     { name: "authorName", label: "Penulis", kind: "text", max: 120, group: "geo" },
     { name: "reviewerName", label: "Peninjau", kind: "text", max: 120, group: "geo" },
     { name: "reviewedAt", label: "Tanggal tinjau", kind: "date", group: "geo" },
@@ -96,9 +101,12 @@ export function toFormValues(type: ContentType, doc: Record<string, unknown> | n
       if (alias) v = doc[alias];
     }
     switch (f.kind) {
-      case "checkbox": out[f.name] = v === true; break;
+      // Mute bawaan = aktif (sama dengan normalizeProject): dokumen tanpa pengaturan tampil muted.
+      case "checkbox": out[f.name] = f.name === "mediaSettings.muted" ? v !== false : v === true; break;
       case "lines": out[f.name] = Array.isArray(v) ? v.map(String).join("\n") : ""; break;
       case "sources": out[f.name] = Array.isArray(v) ? v.map((s: { title?: string; url?: string }) => `${s.title ?? ""} | ${s.url ?? ""}`).join("\n") : ""; break;
+      case "gallery": out[f.name] = Array.isArray(v) ? v.map(String).join("\n") : ""; break;
+      case "ratio": out[f.name] = typeof v === "string" && (MEDIA_RATIOS as readonly string[]).includes(v) ? v : "auto"; break;
       case "date": out[f.name] = toDate(v); break;
       case "number": out[f.name] = typeof v === "number" || (typeof v === "string" && /^\d{4}$/.test(v)) ? String(v) : ""; break;
       default: out[f.name] = typeof v === "string" ? v : "";
@@ -130,8 +138,14 @@ export function validateForm(type: ContentType, values: FormValues, opts: { isSu
     const s = typeof v === "string" ? v.trim() : "";
     if (f.required && s.length < 2) errors[f.name] = `${f.label} wajib diisi (min. 2 karakter).`;
     if (f.max && f.kind !== "lines" && s.length > f.max) errors[f.name] = `Maksimal ${f.max} karakter.`;
-    if (f.kind === "url" && s && !isHttps(s)) errors[f.name] = "Harus berupa URL HTTPS yang valid.";
+    if ((f.kind === "url" || f.kind === "media") && s && !isHttps(cleanPastedUrl(s))) errors[f.name] = "Harus berupa URL HTTPS yang valid.";
     if (f.kind === "number" && s && (!/^\d{4}$/.test(s) || +s < 1950 || +s > 2100)) errors[f.name] = "Isi tahun 4 digit (1950–2100).";
+    if (f.kind === "ratio" && s && !(MEDIA_RATIOS as readonly string[]).includes(s)) errors[f.name] = "Rasio tidak dikenal.";
+    if (f.kind === "gallery") {
+      const lines = splitLines(s);
+      if (lines.length > 40) errors[f.name] = "Maksimal 40 media.";
+      else if (lines.some((l) => !isHttps(cleanPastedUrl(l)))) errors[f.name] = "Setiap baris harus URL HTTPS yang valid.";
+    }
     if (f.kind === "lines") {
       const lines = splitLines(s);
       if (f.name === "gallery") {
@@ -156,6 +170,9 @@ function fieldValue(f: FieldDef, raw: FormValue): unknown {
   switch (f.kind) {
     case "checkbox": return raw === true;
     case "lines": return splitLines(String(raw));
+    case "gallery": return splitLines(String(raw)).map(cleanPastedUrl);
+    case "url":
+    case "media": return typeof s === "string" ? cleanPastedUrl(s) : s;
     case "sources": return parseSources(String(raw));
     case "number": return s === "" ? null : Number(s);
     case "date": return s ? `${s}T00:00:00+07:00` : undefined;
@@ -180,10 +197,10 @@ export function buildPayload(type: ContentType, values: FormValues, initial: For
     if (initial && cur === initial[f.name]) continue;
     const v = fieldValue(f, cur ?? "");
     if (initial === null && f.kind !== "checkbox" && isEmpty(f, v)) continue;
-    if (initial !== null && (f.kind === "url" || f.kind === "date") && isEmpty(f, v)) continue;
+    if (initial !== null && (f.kind === "url" || f.kind === "media" || f.kind === "date") && isEmpty(f, v)) continue;
     if (initial !== null && f.name === "slug" && isEmpty(f, v)) continue;
     if (f.name === "category" || f.name === "progress") { if (v === "") continue; }
-    if (Array.isArray(v) && f.kind === "lines" && initial === null && v.length === 0) continue;
+    if (Array.isArray(v) && (f.kind === "lines" || f.kind === "gallery") && initial === null && v.length === 0) continue;
     if (f.kind === "sources" && initial === null && (v as unknown[]).length === 0) continue;
     // field bersarang "seo.x" -> { seo: { x } }
     const parts = f.name.split(".");
@@ -199,7 +216,11 @@ export function buildPayload(type: ContentType, values: FormValues, initial: For
     out.mediaSettings = {
       autoplay: values["mediaSettings.autoplay"] === true,
       muted: values["mediaSettings.muted"] === true,
+      ratio: String(values["mediaSettings.ratio"] || "auto"),
     };
+    // Dokumen baru dengan semua pengaturan media bawaan: tidak perlu menulis objek apa pun.
+    const m = out.mediaSettings as { autoplay: boolean; muted: boolean; ratio: string };
+    if (initial === null && !m.autoplay && m.muted && m.ratio === "auto") delete out.mediaSettings;
   }
   // seo.noindex=false pada create tidak perlu dikirim
   const seo = out.seo as Record<string, unknown> | undefined;

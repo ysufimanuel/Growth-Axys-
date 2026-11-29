@@ -1,5 +1,6 @@
 // Normalisasi dokumen Firestore (termasuk dokumen "legacy" dari situs vanilla)
 // ke model baru. Modul murni: menerima objek polos, tidak mengimpor Firebase.
+import { isMediaRatio } from "./media.ts";
 import type { Article, Certification, Project, PublishStatus, Service, SeoFields } from "./types.ts";
 
 type Raw = Record<string, unknown>;
@@ -64,7 +65,7 @@ export function normalizeProject(id: string, raw: Raw): Project {
     scope: str(raw.scope) || str(raw.description),
     cover: str(raw.cover),
     gallery: strArray(raw.gallery),
-    mediaSettings: { autoplay: media.autoplay === true, muted: media.muted !== false },
+    mediaSettings: { autoplay: media.autoplay === true, muted: media.muted !== false, ratio: isMediaRatio(media.ratio) ? media.ratio : "auto" },
     publishStatus: readPublishStatus(raw),
     seo: readSeo(raw),
     createdAt: toMillis(raw.createdAt),

@@ -272,7 +272,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .portfolio-grid .project-card{height:360px}
 
 .detail-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:48px;align-items:start}
-.detail-cover{width:100%;height:480px;object-fit:cover}
+.detail-cover{width:100%;object-fit:cover}
 .detail-description{padding-top:35px}
 .detail-description h2{font:700 30px var(--serif)}
 .detail-description h3{margin-top:32px;font:700 20px var(--serif)}
@@ -282,7 +282,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .project-facts>div b{font:700 14px var(--sans);color:var(--pine)}
 .share-project{width:100%;margin-top:22px}
 .gallery-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.gallery-grid img{width:100%;height:150px;object-fit:cover;border-radius:8px;cursor:zoom-in}
+.gallery-grid img{width:100%;height:auto;object-fit:cover;border-radius:8px;cursor:zoom-in}
 
 .cert-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 .cert-icon{width:56px;height:56px;display:grid;place-items:center;background:var(--pine);color:var(--on-dark);border-bottom:3px solid var(--brass);border-radius:3px;font:800 13px var(--sans)}
@@ -314,12 +314,16 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 /* ---------- 11. Media eksternal (YouTube, Drive, Pinterest, Vimeo, gambar, video) ---------- */
 .media-frame{position:relative;overflow:hidden;background:var(--mist);border-radius:var(--radius)}
-.media-frame .detail-media-element{display:block;width:100%;height:100%;min-height:250px;object-fit:cover;border:0}
-.media-frame iframe.detail-media-element{aspect-ratio:16/9}
-.gallery-grid .gallery-media-element{display:block;width:100%;height:150px;object-fit:cover;border:0;background:var(--mist)}
-.gallery-grid iframe.gallery-media-element{aspect-ratio:16/9}
-.gallery-grid video.gallery-media-element{height:150px}
-.media-link-preview,.media-fallback{display:flex;align-items:center;justify-content:center;min-height:150px;height:100%;padding:20px;background:var(--pine);color:var(--on-dark);text-align:center;font:700 12px var(--sans);letter-spacing:.05em}
+/* Rasio diatur inline oleh <Media> (aspect-ratio dari pengaturan CMS): jangan beri tinggi tetap di sini. */
+.media-frame .detail-media-element{display:block;width:100%;height:auto;object-fit:cover;border:0}
+.gallery-grid .gallery-media-element{display:block;width:100%;height:auto;object-fit:cover;border:0;background:var(--mist)}
+.gallery-grid .gallery-media-element.ig-media{height:auto}
+.gallery-grid{align-items:start}
+/* Instagram: hanya foto/video. Iframe digeser ke atas sebesar tinggi header widget dan dipanjangkan
+   supaya footer ikut terpotong oleh overflow. Sesuaikan --ig-head bila tampilan embed Instagram berubah. */
+.ig-media{--ig-head:54px;--ig-foot:120px;position:relative;display:block;width:100%;overflow:hidden;background:#0b0f0d;border-radius:inherit}
+.ig-media__frame{position:absolute;left:0;top:calc(var(--ig-head) * -1);width:100%;height:calc(100% + var(--ig-head) + var(--ig-foot));border:0;background:transparent}
+.media-link-preview,.media-fallback{display:flex;align-items:center;justify-content:center;min-height:0;height:100%;padding:20px;background:var(--pine);color:var(--on-dark);text-align:center;font:700 12px var(--sans);letter-spacing:.05em}
 .media-help{grid-column:span 2;margin:-5px 0 18px}
 .media-options{grid-column:span 2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 18px}
 .media-option{display:flex!important;flex-direction:row!important;align-items:flex-start;gap:10px!important;padding:15px;border:1px solid var(--line);border-radius:10px;background:var(--canvas);cursor:pointer}
@@ -477,11 +481,8 @@ button:disabled{opacity:.6;cursor:wait}
   .filters{width:100%;flex-wrap:wrap}
   .filters select{flex:1;min-width:120px}
   .detail-layout{grid-template-columns:1fr;gap:25px}
-  .detail-cover{height:280px}
   .project-facts{position:static}
-  .gallery-grid img{height:100px}
-  .media-frame .detail-media-element{min-height:220px}
-  .gallery-grid iframe.gallery-media-element{min-height:150px}
+  .gallery-grid{grid-template-columns:repeat(2,1fr)}
   .contact-layout{grid-template-columns:1fr;gap:35px}
   .contact-form{padding:25px 20px}
 

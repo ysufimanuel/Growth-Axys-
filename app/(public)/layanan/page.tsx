@@ -1,6 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { Media } from "../../../components/Media";
 import { PageHero } from "../../../components/PageHero";
 import { getServices } from "../../../lib/data/content";
 import { buildMetadata } from "../../../lib/seo";
@@ -35,8 +35,8 @@ export default async function ServicesPage() {
             {services.map((s, i) => (
               <article key={s.slug} className={`service-detail${i % 2 ? " reverse" : ""}`}>
                 {s.image ? (
-                  <div style={{ position: "relative", aspectRatio: "10 / 7", overflow: "hidden" }}>
-                    <Image src={s.image} alt={s.imageAlt || s.title} fill sizes="(max-width: 900px) 100vw, 45vw" style={{ objectFit: "cover" }} priority={i === 0} />
+                  <div style={{ overflow: "hidden" }}>
+                    <Media url={s.image} alt={s.imageAlt || s.title} fallbackRatio="10 / 7" sizes="(max-width: 900px) 100vw, 45vw" priority={i === 0} />
                   </div>
                 ) : null}
                 <div>

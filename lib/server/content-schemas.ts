@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { MEDIA_RATIOS } from "../core/media";
 
 export const CONTENT_TYPES = ["projects", "services", "articles", "certifications"] as const;
 export type ContentType = (typeof CONTENT_TYPES)[number];
@@ -34,7 +35,7 @@ export const schemas = {
     scope: body,
     cover: httpsUrl.optional(),
     gallery: z.array(httpsUrl).max(40),
-    mediaSettings: z.strictObject({ autoplay: z.boolean(), muted: z.boolean() }).optional(),
+    mediaSettings: z.strictObject({ autoplay: z.boolean(), muted: z.boolean(), ratio: z.enum(MEDIA_RATIOS).optional() }).optional(),
     seo: seoSchema.optional(),
   }),
   services: z.strictObject({

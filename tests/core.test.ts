@@ -8,9 +8,9 @@ import type { RedirectRule } from "../lib/core/redirects.ts";
 import { legacyRedirects } from "../lib/core/legacy-redirects.ts";
 import { normalizeProject, readPublishStatus, toParagraphs, toMillis, normalizeArticle } from "../lib/core/normalize.ts";
 import { checkContent, isThinContent } from "../lib/core/content-checks.ts";
-import { mediaInfo } from "../lib/core/media.ts";
+import { mediaInfo, parseInstagram, cleanPastedUrl, ratioCss, imageOnly, isMediaRatio, instagramDefaultRatio } from "../lib/core/media.ts";
 import { organizationJsonLd, serializeJsonLd } from "../lib/core/jsonld.ts";
-import { toFormValues, buildPayload } from "../lib/core/content-fields.ts";
+import { toFormValues, buildPayload, validateForm } from "../lib/core/content-fields.ts";
 
 // ---------- permissions (spec bagian 7 & 17: uji role minimum) ----------
 test("Admin tidak punya izin manajemen akun, role, audit, hapus permanen, SEO global, redirect, restore", () => {
@@ -126,7 +126,7 @@ test("normalizeProject memetakan dokumen legacy dari situs vanilla", () => {
   assert.equal(p.progress, "Selesai");
   assert.equal(p.publishStatus, "published"); // legacy sudah publik
   assert.deepEqual(p.gallery, ["https://a.id/1.jpg"]);
-  assert.deepEqual(p.mediaSettings, { autoplay: true, muted: true });
+  assert.deepEqual(p.mediaSettings, { autoplay: true, muted: true, ratio: "auto" }); // legacy tanpa rasio = otomatis
   assert.equal(p.createdAt, 10000);
 });
 
@@ -211,7 +211,82 @@ test("editor proyek mengirim hanya perubahan dan tidak menghapus field legacy", 
   const changed = { ...initial, title: "Gedung Baru", "mediaSettings.autoplay": true };
   const payload = buildPayload("projects", changed, initial, { isSuper: true });
   assert.equal(payload.title, "Gedung Baru");
-  assert.deepEqual(payload.mediaSettings, { autoplay: true, muted: false });
+  // Dokumen legacy tanpa mediaSettings tampil muted di situs; mengaktifkan autoplay tidak boleh diam-diam membunyikannya.
+  assert.deepEqual(payload.mediaSettings, { autoplay: true, muted: true, ratio: "auto" });
   assert.equal("name" in payload, false);
   assert.equal("description" in payload, false);
+});
+
+// ---------- Instagram: hanya media, bukan widget penuh ----------
+test("mediaInfo mengenali postingan, Reels, dan tautan dengan username/parameter pelacak", () => {
+  const post = mediaInfo("https://www.instagram.com/p/DAbCdEfGhIj/?igsh=abc123&utm_source=ig_web");
+  assert.equal(post.kind, "instagram");
+  if (post.kind === "instagram") {
+    assert.equal(post.igType, "post");
+    assert.equal(post.shortcode, "DAbCdEfGhIj");
+    assert.equal(post.embedUrl, "https://www.instagram.com/p/DAbCdEfGhIj/embed/"); // tanpa /captioned/ & tanpa parameter pelacak
+  }
+  const reel = mediaInfo("https://instagram.com/reel/CxYz_12-ab/");
+  assert.equal(reel.kind === "instagram" && reel.igType, "reel");
+  const reels = mediaInfo("https://www.instagram.com/reels/CxYz_12-ab/");
+  assert.equal(reels.kind === "instagram" && reels.igType, "reel");
+  const user = mediaInfo("https://www.instagram.com/pillarians/p/DAbCdEfGhIj/");
+  assert.equal(user.kind === "instagram" && user.shortcode, "DAbCdEfGhIj");
+});
+
+test("tautan Instagram non-media (profil, story) bukan embed", () => {
+  assert.equal(mediaInfo("https://www.instagram.com/pillarians/").kind, "link");
+  assert.equal(mediaInfo("https://www.instagram.com/stories/pillarians/123/").kind, "link");
+  assert.equal(mediaInfo("https://evil.example/p/DAbCdEfGhIj/").kind, "link");
+  assert.equal(mediaInfo("https://instagram.com.evil.example/p/DAbCdEfGhIj/").kind, "link"); // host harus persis
+  assert.equal(parseInstagram(new URL("https://www.instagram.com/explore/")), null);
+});
+
+test("cleanPastedUrl merapikan link Instagram dan membiarkan URL lain", () => {
+  assert.equal(cleanPastedUrl("  instagram.com/p/DAbCdEfGhIj/?igsh=zzz "), "https://www.instagram.com/p/DAbCdEfGhIj/");
+  assert.equal(cleanPastedUrl("https://www.instagram.com/reel/CxYz_12-ab/?utm_source=x"), "https://www.instagram.com/reel/CxYz_12-ab/");
+  assert.equal(cleanPastedUrl("https://images.unsplash.com/photo-1?w=800"), "https://images.unsplash.com/photo-1?w=800");
+  assert.equal(cleanPastedUrl("   "), "");
+});
+
+test("rasio: auto memakai bawaan konteks, pilihan admin menjadi aspect-ratio CSS", () => {
+  assert.equal(ratioCss("auto"), undefined);
+  assert.equal(ratioCss(undefined), undefined);
+  assert.equal(ratioCss("4:5"), "4 / 5");
+  assert.equal(ratioCss("9:16"), "9 / 16");
+  assert.equal(instagramDefaultRatio("post"), "4 / 5");
+  assert.equal(instagramDefaultRatio("reel"), "9 / 16");
+  assert.equal(isMediaRatio("16:9"), true);
+  assert.equal(isMediaRatio("7:3"), false);
+});
+
+test("imageOnly: OG/JSON-LD tidak boleh berisi link Instagram atau video", () => {
+  assert.equal(imageOnly("https://www.instagram.com/p/DAbCdEfGhIj/"), undefined);
+  assert.equal(imageOnly("https://youtu.be/dQw4w9WgXcQ"), undefined);
+  assert.equal(imageOnly("https://images.unsplash.com/photo-1"), "https://images.unsplash.com/photo-1");
+  assert.equal(imageOnly(""), undefined);
+});
+
+test("normalizeProject: rasio tersimpan dibaca, nilai asing jatuh ke auto", () => {
+  assert.equal(normalizeProject("a", { title: "X", mediaSettings: { ratio: "4:5" } }).mediaSettings.ratio, "4:5");
+  assert.equal(normalizeProject("a", { title: "X", mediaSettings: { ratio: "7:3" } }).mediaSettings.ratio, "auto");
+});
+
+test("editor: mengubah rasio saja mengirim mediaSettings lengkap; link IG dirapikan saat simpan", () => {
+  const initial = toFormValues("projects", { title: "Gedung", mediaSettings: { autoplay: false, muted: true } });
+  assert.equal(initial["mediaSettings.ratio"], "auto");
+  const payload = buildPayload("projects", { ...initial, "mediaSettings.ratio": "9:16" }, initial, { isSuper: false });
+  assert.deepEqual(payload.mediaSettings, { autoplay: false, muted: true, ratio: "9:16" });
+
+  const created = buildPayload("projects", { ...initial, title: "Baru", cover: "instagram.com/reel/CxYz_12-ab/?igsh=1", gallery: "https://www.instagram.com/p/DAbCdEfGhIj/?igsh=2\nhttps://a.id/1.jpg" }, null, { isSuper: false });
+  assert.equal(created.cover, "https://www.instagram.com/reel/CxYz_12-ab/");
+  assert.deepEqual(created.gallery, ["https://www.instagram.com/p/DAbCdEfGhIj/", "https://a.id/1.jpg"]);
+});
+
+test("validateForm: media menerima link Instagram tanpa skema, menolak http dan rasio asing", () => {
+  const base = toFormValues("projects", { title: "Gedung" });
+  assert.deepEqual(validateForm("projects", { ...base, cover: "instagram.com/p/DAbCdEfGhIj/" }, { isSuper: false }), {});
+  assert.ok(validateForm("projects", { ...base, cover: "http://a.id/x.jpg" }, { isSuper: false }).cover);
+  assert.ok(validateForm("projects", { ...base, gallery: "https://a.id/1.jpg\nbukan-url" }, { isSuper: false }).gallery);
+  assert.ok(validateForm("projects", { ...base, "mediaSettings.ratio": "7:3" }, { isSuper: false })["mediaSettings.ratio"]);
 });

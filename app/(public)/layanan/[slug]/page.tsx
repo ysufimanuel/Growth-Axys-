@@ -1,10 +1,11 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { JsonLd } from "../../../../components/JsonLd";
+import { Media } from "../../../../components/Media";
 import { PageHero } from "../../../../components/PageHero";
 import { isThinContent } from "../../../../lib/core/content-checks";
+import { imageOnly } from "../../../../lib/core/media";
 import { serviceJsonLd } from "../../../../lib/core/jsonld";
 import { toParagraphs } from "../../../../lib/core/normalize";
 import { findRedirect, getService, getServices } from "../../../../lib/data/content";
@@ -27,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: s.title,
     description: excerpt(s.summary || s.content),
     path: `/layanan/${s.slug}`,
-    image: s.image || undefined,
+    image: imageOnly(s.image),
     seo: s.seo,
     // Halaman tipis tidak diindeks sampai kontennya diperkaya (spec: hindari konten tipis).
     noindex: isThinContent(s.content),
@@ -47,7 +48,7 @@ export default async function ServiceDetailPage({ params }: Props) {
 
   return (
     <>
-      <JsonLd data={serviceJsonLd({ name: s.title, description: excerpt(s.summary || s.content, 300), url, provider: site.name, image: s.image || undefined })} />
+      <JsonLd data={serviceJsonLd({ name: s.title, description: excerpt(s.summary || s.content, 300), url, provider: site.name, image: imageOnly(s.image) })} />
       <PageHero
         eyebrow="LAYANAN"
         title={s.title}
@@ -61,8 +62,8 @@ export default async function ServiceDetailPage({ params }: Props) {
         <div className="container detail-layout">
           <div className="prose">
             {s.image ? (
-              <div style={{ position: "relative", aspectRatio: "16 / 9", marginBottom: "1.5rem", overflow: "hidden" }}>
-                <Image src={s.image} alt={s.imageAlt || s.title} fill sizes="(max-width: 900px) 100vw, 60vw" style={{ objectFit: "cover" }} priority />
+              <div style={{ marginBottom: "1.5rem", overflow: "hidden" }}>
+                <Media url={s.image} alt={s.imageAlt || s.title} fallbackRatio="16 / 9" sizes="(max-width: 900px) 100vw, 60vw" priority />
               </div>
             ) : null}
             <h2>Ruang lingkup</h2>

@@ -1,3 +1,5 @@
+import type { MediaRatio } from "./media.ts";
+
 export type PublishStatus = "draft" | "published" | "archived";
 
 export interface SeoFields {
@@ -21,7 +23,7 @@ export interface Project {
   scope: string; // deskripsi lingkup pekerjaan (teks polos, paragraf dipisah baris kosong)
   cover: string;
   gallery: string[];
-  mediaSettings: { autoplay: boolean; muted: boolean };
+  mediaSettings: { autoplay: boolean; muted: boolean; ratio: MediaRatio };
   publishStatus: PublishStatus;
   seo: SeoFields;
   createdAt: number | null;

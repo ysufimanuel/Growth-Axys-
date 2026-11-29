@@ -1,3 +1,4 @@
+import { imageOnly } from "./core/media";
 import type { Metadata } from "next";
 import { absoluteUrl, site } from "./site";
 import type { SeoFields } from "./core/types";
@@ -20,7 +21,7 @@ export function buildMetadata(i: MetaInput): Metadata {
   const description = i.seo?.description || i.description;
   const canonical = i.seo?.canonical || absoluteUrl(i.path);
   const noindex = i.noindex || i.seo?.noindex === true;
-  const image = i.seo?.ogImage || i.image;
+  const image = imageOnly(i.seo?.ogImage) || imageOnly(i.image);
 
   return {
     title,
