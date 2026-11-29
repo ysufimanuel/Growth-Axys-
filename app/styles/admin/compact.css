@@ -1,0 +1,58 @@
+/* Mode ringkas untuk layar sempit (HP). Dimuat TERAKHIR: hanya menimpa ukuran/jarak, bukan warna atau struktur.
+   Target sentuh tetap ≥ 40px (WCAG 2.2 menuntut minimal 24px). */
+@media (max-width: 759px) {
+  .adm { --adm-topbar-h: 50px; --adm-gutter: 8px; --adm-dock-size: 56px; --adm-radius: 18px; --adm-radius-sm: 12px; }
+
+  /* Topbar & area konten */
+  .adm-topbar { padding: 4px 8px 4px 14px; }
+  .adm-crumbs [aria-current="page"] { font-size: 14px; }
+  .adm-main { padding: 8px 10px calc(40px + var(--adm-dock-h)); }
+  .adm-main > * + * { margin-top: 0; }
+
+  /* Judul halaman */
+  .adm-pagehead { gap: 8px; margin: 2px 0 12px; }
+  .adm-pagehead h1 { font-size: 21px; letter-spacing: -.02em; }
+  .adm-pagehead p { margin-top: 3px; font-size: 12.5px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* Kartu, formulir, tombol */
+  .adm-card { padding: 14px; }
+  .adm-card h2 { margin-bottom: 10px; font-size: 15px; }
+  .adm-form { gap: 12px; }
+  .adm-fieldset { padding: 14px 12px; gap: 10px; }
+  .adm-fieldset legend { font-size: 13px; }
+  .adm-formgrid { gap: 12px; }
+  .adm-field { gap: 4px; }
+  .adm-field label, .adm-label { font-size: 12.5px; }
+  .adm-hint, .adm-field-error { font-size: 12px; line-height: 1.45; }
+  .adm-check { min-height: 40px; font-size: 13.5px; }
+  .adm :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]), select, textarea) { min-height: 42px; padding: 8px 12px; font-size: 16px; } /* 16px: cegah zoom otomatis iOS */
+  .adm :where(textarea) { min-height: 96px; }
+  .adm-btn, .adm-iconbtn { min-width: 40px; min-height: 40px; padding: 0 14px; font-size: 13.5px; }
+  .adm-btn-sm { min-height: 34px; padding: 0 12px; font-size: 12.5px; }
+
+  /* Editor */
+  .adm-tabs { top: calc(var(--adm-topbar-h) + 2 * var(--adm-gutter)); padding: 3px; }
+  .adm-tab { min-height: 34px; padding: 0 13px; font-size: 13px; }
+  .adm-tips { padding: 10px 12px; font-size: 13px; }
+  .adm-health > summary { padding: 8px 12px; }
+  .adm-intro { font-size: 12.5px; }
+  .adm-serp { padding: 10px 12px; }
+  .adm-serp-title { font-size: 17px; }
+  .adm-stickybar { padding: 6px 8px; gap: 6px; flex-wrap: nowrap; }
+  .adm-stickybar .adm-actions { flex-wrap: nowrap; gap: 6px; }
+  .adm-stickybar-status .adm-unsaved { font-size: 12px; }
+
+  /* Daftar & tabel */
+  .adm-filterbar { gap: 8px; margin-bottom: 10px; padding: 10px; border-radius: 16px; }
+  .adm-filterbar .adm-actions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: 100%; }
+  .adm-filterbar .adm-actions .adm-btn { flex: 0 0 auto; }
+  .adm-cards { gap: 8px; }
+  .adm-cards li { gap: 5px; padding: 10px 12px; border-radius: 14px; }
+  .adm-pager { margin-top: 10px; font-size: 12px; }
+  .adm-empty { padding: 24px 12px; }
+
+  /* Kartu ikhtisar */
+  .adm-kpi { min-height: 100px; padding: 12px; }
+  .adm-hero { padding: 16px; }
+  .adm-dialog { padding: 18px 16px; }
+}
