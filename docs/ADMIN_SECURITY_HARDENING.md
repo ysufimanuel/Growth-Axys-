@@ -21,6 +21,8 @@
 - Tujuan redirect dibatasi ke path internal atau https (menolak `//host` dan skema lain).
 - `firebase/storage.rules` (tolak semua akses klien) ditambahkan; deploy dengan `firebase deploy --only storage`.
 
+- Checklist konfigurasi Vercel/Firebase (env, rate limit, CORS bucket, MFA): lihat `docs/VERCEL_SETUP.md`.
+
 ## Existing controls confirmed during review
 
 - Firebase ID tokens/session cookies are verified server-side with revocation checks.

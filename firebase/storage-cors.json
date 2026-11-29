@@ -1,0 +1,8 @@
+[
+  {
+    "origin": ["https://pillarians-group.vercel.app"],
+    "method": ["PUT", "GET", "HEAD"],
+    "responseHeader": ["Content-Type", "x-goog-content-length-range"],
+    "maxAgeSeconds": 3600
+  }
+]
