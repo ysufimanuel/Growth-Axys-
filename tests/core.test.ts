@@ -321,7 +321,7 @@ test("editor: pengaturan per media tersimpan sebagai array dan roundtrip", () =>
   const next = JSON.stringify([...doc.mediaConfig, { url: "https://a.id/1.jpg", ratio: "1:1" }, { url: "https://a.id/dihapus.jpg", ratio: "4:5" }]);
   const payload = buildPayload("projects", { ...init, mediaConfig: next }, init, { isSuper: false });
   assert.deepEqual(payload.mediaConfig, [{ url: "https://youtu.be/dQw4w9WgXcQ", ratio: "16:9", autoplay: true }, { url: "https://a.id/1.jpg", ratio: "1:1" }]);
-  assert.equal(normalizeProject("a", { title: "X", ...doc }).mediaConfig[0]!.autoplay, true);
+  assert.equal(normalizeProject("a", { ...doc }).mediaConfig[0]!.autoplay, true);
   // create tanpa pengaturan khusus tidak mengirim mediaConfig
   assert.equal("mediaConfig" in buildPayload("projects", { ...toFormValues("projects", null), title: "B" }, null, { isSuper: false }), false);
 });
