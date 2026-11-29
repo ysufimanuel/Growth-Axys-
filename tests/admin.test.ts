@@ -5,6 +5,7 @@ import { isCookieRequestAllowed, readCookie } from "../lib/core/csrf.ts";
 import { parseListQuery, queryRows, type ListRow } from "../lib/core/content-query.ts";
 import { buildPayload, FIELDS, toFormValues, validateForm } from "../lib/core/content-fields.ts";
 import { can, type Permission } from "../lib/core/permissions.ts";
+import { detectImageMime, extensionMatchesMime, isValidMediaObjectPath, matchesDeclaredMime } from "../lib/core/file-signature.ts";
 
 test("menu: Admin tidak melihat menu superadmin; Superadmin melihat semua", () => {
   const admin = navFor("admin").map((i) => i.id);
@@ -36,7 +37,10 @@ test("CSRF: metode aman lolos; POST wajib header kustom + same-origin", () => {
   assert.ok(!isCookieRequestAllowed({ ...base, method: "PATCH", secFetchSite: "cross-site" }));
   assert.ok(isCookieRequestAllowed({ ...base, method: "PATCH", secFetchSite: "same-origin", origin: null }));
   assert.equal(readCookie("a=1; pg_session=abc%3D; b=2", "pg_session"), "abc=");
+  assert.equal(readCookie("pg_session=%E0%A4%A", "pg_session"), undefined);
   assert.equal(readCookie(null, "x"), undefined);
+  assert.ok(!isCookieRequestAllowed({ ...base, method: "DELETE", customHeader: null }));
+  assert.ok(isCookieRequestAllowed({ ...base, method: "DELETE" }));
 });
 
 const rows: ListRow[] = [
@@ -108,4 +112,51 @@ test("form: sumber artikel diparse 'Judul | URL' dan roundtrip", () => {
 
 test("field: tiap tipe punya field wajib judul/nama", () => {
   for (const t of Object.keys(FIELDS) as (keyof typeof FIELDS)[]) assert.ok(FIELDS[t].some((f) => f.required));
+});
+
+test("cookie: nilai ter-encode rusak tidak melempar (-> undefined, bukan 500)", () => {
+  assert.equal(readCookie("pg_session=%", "pg_session"), undefined);
+  assert.equal(readCookie("=x; ;; pg_session=ok", "pg_session"), "ok");
+});
+
+test("CSRF: logout (DELETE) & login (POST) tanpa header kustom / lintas-situs ditolak", () => {
+  const base = { origin: "https://a.id", host: "a.id", secFetchSite: "same-origin", customHeader: "1" };
+  assert.ok(isCookieRequestAllowed({ ...base, method: "DELETE" }));
+  assert.ok(!isCookieRequestAllowed({ ...base, method: "DELETE", customHeader: null }));
+  assert.ok(!isCookieRequestAllowed({ ...base, method: "DELETE", secFetchSite: "cross-site" }));
+  assert.ok(!isCookieRequestAllowed({ ...base, method: "DELETE", secFetchSite: "same-site" }));
+  assert.ok(!isCookieRequestAllowed({ ...base, method: "POST", secFetchSite: "none", customHeader: "0" }));
+  assert.ok(!isCookieRequestAllowed({ ...base, method: "POST", secFetchSite: null, origin: "https://a.id.evil.com" }));
+});
+
+test("upload: signature file harus cocok dengan Content-Type", () => {
+  const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  const jpg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0]);
+  const gif = new TextEncoder().encode("GIF89a\0\0\0\0");
+  const webp = new TextEncoder().encode("RIFF\0\0\0\0WEBPVP8 ");
+  const avif = new TextEncoder().encode("\0\0\0\x1cftypavif\0\0");
+  const html = new TextEncoder().encode("<script>alert(1)</script>");
+  const svg = new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'/>");
+  assert.ok(matchesDeclaredMime(png, "image/png"));
+  assert.ok(matchesDeclaredMime(jpg, "image/jpeg"));
+  assert.ok(matchesDeclaredMime(gif, "image/gif"));
+  assert.ok(matchesDeclaredMime(webp, "image/webp"));
+  assert.ok(matchesDeclaredMime(avif, "image/avif"));
+  assert.ok(!matchesDeclaredMime(png, "image/jpeg"), "png diklaim jpeg");
+  assert.ok(!matchesDeclaredMime(html, "image/png"), "html diberi nama .png");
+  assert.ok(!matchesDeclaredMime(svg, "image/png"));
+  assert.ok(!matchesDeclaredMime(new Uint8Array(), "image/png"));
+  assert.equal(detectImageMime(html), null);
+});
+
+test("upload: ekstensi harus sesuai MIME & path objek tidak bisa traversal / milik user lain", () => {
+  assert.ok(extensionMatchesMime("JPG", "image/jpeg"));
+  assert.ok(!extensionMatchesMime("png", "image/jpeg"));
+  assert.ok(!extensionMatchesMime("html", "image/png"));
+  const id = "123e4567-e89b-12d3-a456-426614174000";
+  assert.ok(isValidMediaObjectPath(`media/u1/${id}.png`, "u1"));
+  assert.ok(!isValidMediaObjectPath(`media/u2/${id}.png`, "u1"));
+  assert.ok(!isValidMediaObjectPath(`media/u1/../u2/${id}.png`, "u1"));
+  assert.ok(!isValidMediaObjectPath(`media/u1/${id}.html`, "u1"));
+  assert.ok(!isValidMediaObjectPath(`media/u1/x/${id}.png`, "u1"));
 });

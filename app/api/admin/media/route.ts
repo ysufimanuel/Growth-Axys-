@@ -5,6 +5,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { writeAudit } from "../../../../lib/server/audit";
 import { requireActor } from "../../../../lib/server/auth";
 import { adminDb } from "../../../../lib/server/firebase-admin";
+import { extensionMatchesMime, isValidMediaObjectPath, matchesDeclaredMime, SIGNATURE_BYTES } from "../../../../lib/core/file-signature";
 import { handle, HttpError, json, readBody, rateLimit } from "../../../../lib/server/http";
 
 export const runtime = "nodejs";
@@ -44,19 +45,20 @@ export const POST = handle(async (req: Request) => {
   if (raw?.action === "sign") {
     const input = await readBody(req, signSchema);
     const ext = input.fileName.split(".").pop()?.toLowerCase() ?? "";
-    const allowedExt = new Set(["jpg", "jpeg", "png", "webp", "avif", "gif"]);
-    if (!allowedExt.has(ext)) throw new HttpError(400, "Ekstensi file tidak sesuai format yang diizinkan.");
+    if (!extensionMatchesMime(ext, input.contentType)) throw new HttpError(400, "Ekstensi file tidak sesuai dengan format media.");
     const objectPath = `media/${actor.uid}/${randomUUID()}.${ext}`;
     const file = bucket().file(objectPath);
     const [uploadUrl] = await file.getSignedUrl({
       version: "v4", action: "write", expires: Date.now() + 10 * 60 * 1000,
       contentType: input.contentType,
+      // Batas ukuran dipaksa oleh GCS saat upload (klien wajib mengirim header yang sama).
+      extensionHeaders: { "x-goog-content-length-range": `0,${MAX_BYTES}` },
     });
     return json({ uploadUrl, objectPath });
   }
   if (raw?.action === "complete") {
     const input = await readBody(req, completeSchema);
-    if (!input.objectPath.startsWith(`media/${actor.uid}/`)) throw new HttpError(403, "Lokasi file tidak valid.");
+    if (!isValidMediaObjectPath(input.objectPath, actor.uid)) throw new HttpError(403, "Lokasi file tidak valid.");
     const file = bucket().file(input.objectPath);
     const [exists] = await file.exists();
     if (!exists) throw new HttpError(400, "File belum ditemukan di Storage.");
@@ -65,12 +67,23 @@ export const POST = handle(async (req: Request) => {
       await file.delete({ ignoreNotFound: true });
       throw new HttpError(400, "Metadata file tidak cocok. Upload dibatalkan.");
     }
+    // Kunci ke generation yang baru diperiksa: bila file ditimpa lewat signed URL yang masih aktif, baca/salin gagal.
+    const pinned = bucket().file(input.objectPath, { generation: metadata.generation });
+    const [head] = await pinned.download({ start: 0, end: SIGNATURE_BYTES - 1 });
+    if (!matchesDeclaredMime(new Uint8Array(head), input.contentType)) {
+      await file.delete({ ignoreNotFound: true });
+      throw new HttpError(400, "Isi file tidak sesuai dengan tipe gambar yang diizinkan.");
+    }
+    // Salin isi yang sudah tervalidasi ke path final (tidak punya signed URL tulis), lalu hapus objek upload.
+    const finalPath = `library/${actor.uid}/${randomUUID()}.${input.objectPath.split(".").pop()}`;
+    await pinned.copy(bucket().file(finalPath));
+    await file.delete({ ignoreNotFound: true });
     const token = randomUUID();
-    await file.setMetadata({ metadata: { firebaseStorageDownloadTokens: token } });
-    const url = `https://firebasestorage.googleapis.com/v0/b/${bucket().name}/o/${encodeURIComponent(input.objectPath)}?alt=media&token=${token}`;
+    await bucket().file(finalPath).setMetadata({ metadata: { firebaseStorageDownloadTokens: token } });
+    const url = `https://firebasestorage.googleapis.com/v0/b/${bucket().name}/o/${encodeURIComponent(finalPath)}?alt=media&token=${token}`;
     const ref = await adminDb().collection("mediaAssets").add({
       name: input.fileName, contentType: input.contentType, size: input.size,
-      objectPath: input.objectPath, url, createdBy: actor.uid, createdAt: FieldValue.serverTimestamp(),
+      objectPath: finalPath, url, createdBy: actor.uid, createdAt: FieldValue.serverTimestamp(),
     });
     await writeAudit(actor, "media.uploaded", "mediaAssets", ref.id, input.fileName);
     return json({ id: ref.id, url }, 201);

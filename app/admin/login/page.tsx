@@ -30,7 +30,7 @@ function LoginForm() {
 
       const res = await fetch("/api/auth/session", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Admin-Request": "1" },
         body: JSON.stringify({ idToken }),
       });
       if (!res.ok) {

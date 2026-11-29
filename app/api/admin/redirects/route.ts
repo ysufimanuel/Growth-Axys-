@@ -16,7 +16,7 @@ export const GET = handle(async (req: Request) => {
 
 const schema = z.strictObject({
   from: z.string().min(2).max(300),
-  to: z.string().min(2).max(500),
+  to: z.string().min(2).max(500).refine((v) => /^\/(?!\/)/.test(v) || /^https:\/\//i.test(v), "Tujuan harus path internal (/...) atau URL https."),
   statusCode: z.union([z.literal(301), z.literal(308)]).default(308),
 });
 
