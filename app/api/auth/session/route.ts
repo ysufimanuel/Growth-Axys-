@@ -1,8 +1,7 @@
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { adminAuth } from "../../../../lib/server/firebase-admin";
-import { loadActor, SESSION_COOKIE } from "../../../../lib/server/auth";
-import { CSRF_HEADER, isCookieRequestAllowed } from "../../../../lib/core/csrf";
+import { assertSameOrigin, loadActor, SESSION_COOKIE } from "../../../../lib/server/auth";
 import { writeAudit } from "../../../../lib/server/audit";
 import { clientIp, handle, HttpError, json, rateLimit, readBody } from "../../../../lib/server/http";
 
@@ -13,6 +12,7 @@ const RECENT_SIGNIN_S = 5 * 60;
 
 /** Tukar Firebase ID token menjadi session cookie HttpOnly untuk gerbang halaman /admin. */
 export const POST = handle(async (req: Request) => {
+  assertSameOrigin(req); // cegah login-CSRF
   rateLimit(`session:${clientIp(req)}`, 10, 60_000);
   const { idToken } = await readBody(req, z.strictObject({ idToken: z.string().min(20).max(4096) }));
 
@@ -39,15 +39,20 @@ export const POST = handle(async (req: Request) => {
   return json({ ok: true, role: actor.role });
 });
 
+/** Logout: same-origin + header kustom, dan token dicabut agar cookie yang sempat tercuri ikut mati. */
 export const DELETE = handle(async (req: Request) => {
-  const allowed = isCookieRequestAllowed({
-    method: req.method,
-    origin: req.headers.get("origin"),
-    host: req.headers.get("host"),
-    secFetchSite: req.headers.get("sec-fetch-site"),
-    customHeader: req.headers.get(CSRF_HEADER),
-  });
-  if (!allowed) throw new HttpError(403, "Permintaan lintas-situs ditolak.");
-  (await cookies()).delete(SESSION_COOKIE);
+  assertSameOrigin(req);
+  const jar = await cookies();
+  const cookie = jar.get(SESSION_COOKIE)?.value;
+  if (cookie) {
+    try {
+      const decoded = await adminAuth().verifySessionCookie(cookie, false);
+      await adminAuth().revokeRefreshTokens(decoded.uid);
+      await writeAudit({ uid: decoded.uid }, "auth.logout", "account", decoded.uid);
+    } catch {
+      // cookie sudah tidak valid: tetap hapus di browser
+    }
+  }
+  jar.delete(SESSION_COOKIE);
   return json({ ok: true });
 });

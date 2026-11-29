@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// Semua akses klien ditolak. Upload/baca lewat server (Admin SDK + signed URL) yang memverifikasi role.
+// Deploy: firebase deploy --only storage
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

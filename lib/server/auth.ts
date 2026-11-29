@@ -11,7 +11,20 @@ export interface Actor {
   status: AccountStatus;
 }
 
-export const SESSION_COOKIE = "pg_session";
+/** `__Host-` di production: memaksa Secure + Path=/ + tanpa Domain, sehingga tidak bisa ditimpa dari subdomain. */
+export const SESSION_COOKIE = process.env.NODE_ENV === "production" ? "__Host-pg_session" : "pg_session";
+
+/** Tolak permintaan lintas-situs untuk endpoint berbasis cookie yang tidak lewat requireActor. */
+export function assertSameOrigin(req: Request): void {
+  const ok = isCookieRequestAllowed({
+    method: req.method,
+    origin: req.headers.get("origin"),
+    host: req.headers.get("host"),
+    secFetchSite: req.headers.get("sec-fetch-site"),
+    customHeader: req.headers.get(CSRF_HEADER),
+  });
+  if (!ok) throw new HttpError(403, "Permintaan lintas-situs ditolak.");
+}
 
 interface LoadOptions {
   permission?: Permission;
@@ -65,14 +78,7 @@ export async function requireActor(req: Request, options: LoadOptions = {}): Pro
 async function requireActorFromCookie(req: Request, options: LoadOptions): Promise<Actor> {
   const cookie = readCookie(req.headers.get("cookie"), SESSION_COOKIE);
   if (!cookie) throw new HttpError(401, "Token autentikasi tidak ditemukan.");
-  const allowed = isCookieRequestAllowed({
-    method: req.method,
-    origin: req.headers.get("origin"),
-    host: req.headers.get("host"),
-    secFetchSite: req.headers.get("sec-fetch-site"),
-    customHeader: req.headers.get(CSRF_HEADER),
-  });
-  if (!allowed) throw new HttpError(403, "Permintaan lintas-situs ditolak.");
+  assertSameOrigin(req);
   let uid: string;
   try {
     uid = (await adminAuth().verifySessionCookie(cookie, true)).uid;

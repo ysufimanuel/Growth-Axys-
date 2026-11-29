@@ -37,16 +37,16 @@ export function MediaLibrary() {
     try {
       const signed = await adminFetch<{ uploadUrl: string; objectPath: string }>("/api/admin/media", {
         method: "POST",
-        body: JSON.stringify({ action: "sign", fileName: file.name, contentType: file.type, size: file.size }),
+        body: { action: "sign", fileName: file.name, contentType: file.type, size: file.size },
       });
       if (!signed.ok || !signed.data) throw new Error(signed.error ?? "Gagal menyiapkan upload.");
       const uploaded = await fetch(signed.data.uploadUrl, {
-        method: "PUT", headers: { "Content-Type": file.type }, body: file,
+        method: "PUT", headers: { "Content-Type": file.type, "x-goog-content-length-range": `0,${10 * 1024 * 1024}` }, body: file,
       });
       if (!uploaded.ok) throw new Error("Upload ke Firebase Storage gagal.");
       const saved = await adminFetch<{ id: string }>("/api/admin/media", {
         method: "POST",
-        body: JSON.stringify({ action: "complete", objectPath: signed.data.objectPath, fileName: file.name, contentType: file.type, size: file.size }),
+        body: { action: "complete", objectPath: signed.data.objectPath, fileName: file.name, contentType: file.type, size: file.size },
       });
       if (!saved.ok) throw new Error(saved.error ?? "File terunggah, tetapi pencatatan media gagal.");
       setNotice("Media berhasil diunggah.");

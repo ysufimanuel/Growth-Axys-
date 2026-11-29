@@ -86,7 +86,7 @@ export function AccountSettings({ email }: Props) {
       const { auth, user } = await withRecentLogin(currentPassword);
       await updatePassword(user, newPassword);
       await signOut(auth);
-      await fetch("/api/auth/session", { method: "DELETE", credentials: "same-origin" });
+      await fetch("/api/auth/session", { method: "DELETE", credentials: "same-origin", headers: { "X-Admin-Request": "1" } });
       window.location.assign("/admin/login?passwordChanged=1");
     } catch (error) {
       setPasswordError(messageOf(error));

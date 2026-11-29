@@ -10,6 +10,17 @@
 - Cookie parsing handles malformed percent-encoding without throwing.
 - CSRF regression tests cover logout and malformed cookies.
 
+## Audit follow-up (fixes added after review)
+
+- Fixed regression: `AccountSettings` (ganti password) memanggil logout tanpa `X-Admin-Request`, sehingga ditolak 403 dan cookie tetap hidup. Header sekarang dikirim.
+- Logout kini mencabut refresh token (`revokeRefreshTokens`) sehingga cookie yang sempat tercuri langsung tidak valid, bukan menunggu 8 jam.
+- `POST /api/auth/session` (login) kini wajib same-origin + header kustom (cegah login-CSRF).
+- Cookie produksi memakai prefix `__Host-` (Secure, Path=/, tanpa Domain). Semua sesi lama otomatis keluar saat rilis ini.
+- Upload media: batas 10 MB dipaksa di GCS lewat `x-goog-content-length-range`; `complete` memvalidasi pola path, mengunci generation objek, menyalin ke `library/<uid>/...` dan menghapus objek upload (menutup celah file ditimpa lewat signed URL 10 menit setelah divalidasi).
+- Bug lama diperbaiki: `MediaLibrary` men-stringify body dua kali sehingga server membaca `action` kosong.
+- Tujuan redirect dibatasi ke path internal atau https (menolak `//host` dan skema lain).
+- `firebase/storage.rules` (tolak semua akses klien) ditambahkan; deploy dengan `firebase deploy --only storage`.
+
 ## Existing controls confirmed during review
 
 - Firebase ID tokens/session cookies are verified server-side with revocation checks.
