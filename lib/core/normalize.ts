@@ -1,6 +1,6 @@
 // Normalisasi dokumen Firestore (termasuk dokumen "legacy" dari situs vanilla)
 // ke model baru. Modul murni: menerima objek polos, tidak mengimpor Firebase.
-import { isMediaRatio } from "./media.ts";
+import { isMediaRatio, type MediaConfigItem } from "./media.ts";
 import type { Article, Certification, Project, PublishStatus, Service, SeoFields } from "./types.ts";
 
 type Raw = Record<string, unknown>;
@@ -65,6 +65,7 @@ export function normalizeProject(id: string, raw: Raw): Project {
     scope: str(raw.scope) || str(raw.description),
     cover: str(raw.cover),
     gallery: strArray(raw.gallery),
+    mediaConfig: mediaConfigArray(raw.mediaConfig),
     mediaSettings: { autoplay: media.autoplay === true, muted: media.muted !== false, ratio: isMediaRatio(media.ratio) ? media.ratio : "auto" },
     publishStatus: readPublishStatus(raw),
     seo: readSeo(raw),
@@ -134,4 +135,19 @@ export function toParagraphs(text: string): string[] {
     .split(/\n{2,}/)
     .map((p) => p.replace(/\s*\n\s*/g, " ").trim())
     .filter(Boolean);
+}
+
+function mediaConfigArray(v: unknown): MediaConfigItem[] {
+  if (!Array.isArray(v)) return [];
+  const out: MediaConfigItem[] = [];
+  for (const x of v) {
+    if (!x || typeof x !== "object" || typeof (x as Raw).url !== "string") continue;
+    const r = x as Raw;
+    const item: MediaConfigItem = { url: r.url as string };
+    if (isMediaRatio(r.ratio)) item.ratio = r.ratio;
+    if (typeof r.autoplay === "boolean") item.autoplay = r.autoplay;
+    if (typeof r.muted === "boolean") item.muted = r.muted;
+    out.push(item);
+  }
+  return out;
 }

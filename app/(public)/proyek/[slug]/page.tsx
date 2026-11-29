@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Media } from "../../../../components/Media";
-import { ratioCss } from "../../../../lib/core/media";
+import { resolveMedia } from "../../../../lib/core/media";
 import { PageHero } from "../../../../components/PageHero";
 import { isThinContent, PROJECT_MIN_CHARS } from "../../../../lib/core/content-checks";
 import { toParagraphs } from "../../../../lib/core/normalize";
@@ -50,6 +50,11 @@ export default async function ProjectDetailPage({ params }: Props) {
     if (rule) permanentRedirect(rule.to);
     notFound();
   }
+  /** Rasio/autoplay/mute per media: pengaturan media itu sendiri menimpa bawaan proyek. */
+  const mediaProps = (url: string) => {
+    const m = resolveMedia(p.mediaSettings, p.mediaConfig, url);
+    return { ratio: m.ratio, autoplay: m.autoplay, muted: m.muted };
+  };
 
   return (
     <>
@@ -68,7 +73,7 @@ export default async function ProjectDetailPage({ params }: Props) {
             <div>
               {p.cover ? (
                 <div className="detail-cover media-frame">
-                  <Media url={p.cover} alt={`Foto utama proyek ${p.title}`} className="detail-media-element" priority ratio={ratioCss(p.mediaSettings.ratio)} fallbackRatio="16 / 10" autoplay={p.mediaSettings.autoplay} muted={p.mediaSettings.muted} sizes="(max-width: 900px) 100vw, 65vw" />
+                  <Media url={p.cover} alt={`Foto utama proyek ${p.title}`} className="detail-media-element" priority {...mediaProps(p.cover)} fallbackRatio="16 / 10" sizes="(max-width: 900px) 100vw, 65vw" />
                 </div>
               ) : null}
               <div className="detail-description prose">
@@ -80,7 +85,7 @@ export default async function ProjectDetailPage({ params }: Props) {
                     <h3>Dokumentasi pekerjaan</h3>
                     <div className="gallery-grid">
                       {p.gallery.map((url, i) => (
-                        <Media key={`${url}-${i}`} url={url} alt={`Dokumentasi proyek ${p.title} ${i + 1}`} className="gallery-media-element" ratio={ratioCss(p.mediaSettings.ratio)} fallbackRatio="4 / 3" sizes="(max-width: 900px) 50vw, 25vw" autoplay={p.mediaSettings.autoplay} muted={p.mediaSettings.muted} />
+                        <Media key={`${url}-${i}`} url={url} alt={`Dokumentasi proyek ${p.title} ${i + 1}`} className="gallery-media-element" {...mediaProps(url)} fallbackRatio="4 / 3" sizes="(max-width: 900px) 50vw, 25vw" />
                       ))}
                     </div>
                   </>

@@ -35,6 +35,7 @@ export const schemas = {
     scope: body,
     cover: httpsUrl.optional(),
     gallery: z.array(httpsUrl).max(40),
+    mediaConfig: z.array(z.strictObject({ url: httpsUrl, ratio: z.enum(MEDIA_RATIOS).optional(), autoplay: z.boolean().optional(), muted: z.boolean().optional() })).max(41).optional(),
     mediaSettings: z.strictObject({ autoplay: z.boolean(), muted: z.boolean(), ratio: z.enum(MEDIA_RATIOS).optional() }).optional(),
     seo: seoSchema.optional(),
   }),

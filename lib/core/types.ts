@@ -1,4 +1,4 @@
-import type { MediaRatio } from "./media.ts";
+import type { MediaConfigItem, MediaRatio } from "./media.ts";
 
 export type PublishStatus = "draft" | "published" | "archived";
 
@@ -24,6 +24,8 @@ export interface Project {
   cover: string;
   gallery: string[];
   mediaSettings: { autoplay: boolean; muted: boolean; ratio: MediaRatio };
+  /** Pengaturan per media (rasio/autoplay/mute) yang menimpa mediaSettings. */
+  mediaConfig: MediaConfigItem[];
   publishStatus: PublishStatus;
   seo: SeoFields;
   createdAt: number | null;

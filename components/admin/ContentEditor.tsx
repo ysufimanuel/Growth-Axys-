@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { checkContent } from "../../lib/core/content-checks";
 import { buildPayload, FIELDS, toFormValues, validateForm, type ContentType, type FieldDef, type FormValues } from "../../lib/core/content-fields";
-import { isMediaRatio, type MediaRatio } from "../../lib/core/media";
+import { cleanPastedUrl, isMediaRatio, type MediaConfigItem, type MediaRatio } from "../../lib/core/media";
 import { adminFetch } from "./api";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { GalleryField, MediaUrlField, RatioPicker } from "./MediaFields";
+import { GalleryField, MediaUrlField, RatioPicker, type PerMedia } from "./MediaFields";
 import { CharCounter, SerpPreview } from "./SeoTools";
 import { StatusBadge } from "./StatusBadge";
 import { useToast } from "./Toast";
@@ -95,6 +95,20 @@ export function ContentEditor({ type, singular, doc, caps }: Props) {
   const groups = (Object.keys(GROUPS) as Group[]).map((g) => ({ g, fields: fields.filter((f) => f.group === g) })).filter((x) => x.fields.length);
   const [active, setActive] = useState<Group>(groups[0]?.g ?? "main");
   const ratio: MediaRatio = isMediaRatio(values["mediaSettings.ratio"]) ? (values["mediaSettings.ratio"] as MediaRatio) : "auto";
+
+  // Pengaturan per media (hanya proyek): disimpan sebagai JSON di form, dikirim sebagai array.
+  const perMedia: PerMedia | undefined = useMemo(() => {
+    if (!("mediaConfig" in values)) return undefined;
+    let config: MediaConfigItem[] = [];
+    try { const v = JSON.parse(String(values.mediaConfig || "[]")); if (Array.isArray(v)) config = v; } catch { /* abaikan */ }
+    const urls = [cleanPastedUrl(String(values.cover ?? "")), ...String(values.gallery ?? "").split("\n").map(cleanPastedUrl)].filter(Boolean);
+    return {
+      config,
+      urls,
+      defaults: { autoplay: values["mediaSettings.autoplay"] === true, muted: values["mediaSettings.muted"] !== false, ratio },
+      onChange: (next) => setValues((s) => ({ ...s, mediaConfig: JSON.stringify(next) })),
+    };
+  }, [values, ratio]);
 
   // Panduan singkat untuk pengguna baru: tampil sampai ditutup (disimpan per-browser, aman bila storage tidak tersedia).
   useEffect(() => {
@@ -201,11 +215,12 @@ export function ContentEditor({ type, singular, doc, caps }: Props) {
   function renderField(f: FieldDef) {
     const v = values[f.name] ?? "";
     const err = errors[f.name];
+    if (f.kind === "mediaconfig") return null; // diedit lewat "Atur tampilan" pada tiap media
     if (f.kind === "media") {
       const fb = f.name === "cover" ? "16 / 10" : f.name === "seo.ogImage" ? "1.91 / 1" : "16 / 9";
-      return <MediaUrlField key={f.name} label={f.label} value={String(v)} error={err} hint={f.hint} placeholder={f.placeholder} disabled={readOnly} ratio={f.name === "cover" ? ratio : undefined} fallbackRatio={fb} onChange={(x) => set(f.name, x)} />;
+      return <MediaUrlField key={f.name} label={f.label} value={String(v)} error={err} hint={f.hint} placeholder={f.placeholder} disabled={readOnly} ratio={f.name === "cover" ? ratio : undefined} perMedia={f.name === "cover" ? perMedia : undefined} fallbackRatio={fb} onChange={(x) => set(f.name, x)} />;
     }
-    if (f.kind === "gallery") return <GalleryField key={f.name} label={f.label} value={String(v)} error={err} hint={f.hint} disabled={readOnly} ratio={ratio} onChange={(x) => set(f.name, x)} />;
+    if (f.kind === "gallery") return <GalleryField key={f.name} label={f.label} value={String(v)} error={err} hint={f.hint} disabled={readOnly} ratio={ratio} perMedia={perMedia} onChange={(x) => set(f.name, x)} />;
     if (f.kind === "ratio") return <RatioPicker key={f.name} label={f.label} value={String(v)} hint={f.hint} disabled={readOnly} onChange={(x) => set(f.name, x)} />;
 
     let extra: ReactNode = null;

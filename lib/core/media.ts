@@ -40,8 +40,47 @@ export function ratioCss(ratio: MediaRatio | undefined): string | undefined {
   return ratio.replace(":", " / ");
 }
 
-/** Rasio bawaan Instagram saat pengaturan "Otomatis": postingan 4:5, Reels 9:16. */
-export const instagramDefaultRatio = (t: InstagramKind): string => (t === "reel" ? "9 / 16" : "4 / 5");
+/**
+ * Rasio bawaan Instagram saat "Otomatis". Tinggi media di dalam embed ditentukan Instagram (mengikuti postingan),
+ * dan kami tidak bisa membacanya dari halaman lain. Jika kotak lebih tinggi dari media, footer widget ikut terlihat;
+ * jika lebih pendek, media hanya terpotong sedikit. Karena itu bawaannya 1:1 (aman untuk post persegi) dan
+ * admin dapat memilih rasio yang cocok per media (4:5 potret, 9:16 Reels).
+ */
+export const instagramDefaultRatio = (t: InstagramKind): string => (t === "reel" ? "9 / 16" : "1 / 1");
+
+/* ---------- Pengaturan per media ---------- */
+
+/** Penyimpangan dari pengaturan bawaan untuk satu media (dikunci dengan URL-nya). Kosong = ikut bawaan. */
+export interface MediaConfigItem { url: string; ratio?: MediaRatio; autoplay?: boolean; muted?: boolean }
+
+export interface ResolvedMedia { ratio: string | undefined; autoplay: boolean; muted: boolean }
+
+/** Gabungkan pengaturan bawaan proyek dengan pengaturan khusus satu media. */
+export function resolveMedia(
+  defaults: { autoplay: boolean; muted: boolean; ratio: MediaRatio },
+  config: readonly MediaConfigItem[],
+  url: string,
+): ResolvedMedia {
+  const c = config.find((x) => x.url === url);
+  const ratio = c?.ratio && c.ratio !== "auto" ? c.ratio : defaults.ratio;
+  return { ratio: ratioCss(ratio), autoplay: c?.autoplay ?? defaults.autoplay, muted: c?.muted ?? defaults.muted };
+}
+
+/** Bersihkan daftar: hanya URL yang masih dipakai, tanpa duplikat, dan hanya entri yang benar-benar menyimpang. */
+export function pruneMediaConfig(config: readonly MediaConfigItem[], urls: readonly string[]): MediaConfigItem[] {
+  const keep = new Set(urls);
+  const seen = new Set<string>();
+  const out: MediaConfigItem[] = [];
+  for (const c of config) {
+    if (!keep.has(c.url) || seen.has(c.url)) continue;
+    const item: MediaConfigItem = { url: c.url };
+    if (c.ratio && c.ratio !== "auto") item.ratio = c.ratio;
+    if (typeof c.autoplay === "boolean") item.autoplay = c.autoplay;
+    if (typeof c.muted === "boolean") item.muted = c.muted;
+    if (Object.keys(item).length > 1) { seen.add(c.url); out.push(item); }
+  }
+  return out;
+}
 
 /* ---------- Instagram ---------- */
 

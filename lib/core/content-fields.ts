@@ -1,10 +1,10 @@
 // Definisi field editor CMS + konversi form <-> payload API (murni, diuji).
 // Aturan ini MENCERMINKAN lib/server/content-schemas.ts untuk umpan balik cepat; server tetap otoritas.
-import { cleanPastedUrl, MEDIA_RATIOS } from "./media.ts";
+import { cleanPastedUrl, MEDIA_RATIOS, pruneMediaConfig, type MediaConfigItem } from "./media.ts";
 
 export type ContentType = "projects" | "services" | "articles" | "certifications";
 
-export type FieldKind = "text" | "textarea" | "url" | "media" | "gallery" | "ratio" | "number" | "select" | "checkbox" | "lines" | "sources" | "date";
+export type FieldKind = "text" | "textarea" | "url" | "media" | "gallery" | "ratio" | "mediaconfig" | "number" | "select" | "checkbox" | "lines" | "sources" | "date";
 
 export interface FieldDef {
   name: string; // nama field; "seo.title" = field bersarang
@@ -43,9 +43,10 @@ export const FIELDS: Record<ContentType, FieldDef[]> = {
     { name: "scope", label: "Lingkup pekerjaan", kind: "textarea", max: 50000, group: "main", span: true, hint: "Teks polos. Pisahkan paragraf dengan baris kosong. HTML tidak dirender." },
     { name: "cover", label: "Media utama (foto/video/link Instagram)", kind: "media", group: "media", span: true, placeholder: "Tempel link foto, video, YouTube, atau postingan Instagram", hint: "Link Instagram hanya menampilkan foto/videonya, bukan seluruh widget." },
     { name: "gallery", label: "Galeri dokumentasi", kind: "gallery", group: "media", span: true, hint: "Tambah satu per satu atau tempel beberapa link sekaligus (satu per baris). Maks. 40." },
-    { name: "mediaSettings.ratio", label: "Rasio tampilan media", kind: "ratio", group: "media", span: true, hint: "Berlaku untuk media utama dan galeri di halaman proyek. Pratinjau di atas langsung mengikuti pilihan Anda." },
-    { name: "mediaSettings.autoplay", label: "Autoplay media", kind: "checkbox", group: "media", hint: "Putar media otomatis saat detail proyek dibuka. Browser dapat membatasi autoplay." },
-    { name: "mediaSettings.muted", label: "Mute media", kind: "checkbox", group: "media", hint: "Matikan suara agar autoplay lebih kompatibel di HP." },
+    { name: "mediaConfig", label: "Pengaturan per media", kind: "mediaconfig", group: "media", span: true },
+    { name: "mediaSettings.ratio", label: "Rasio bawaan semua media", kind: "ratio", group: "media", span: true, hint: "Dipakai oleh media yang tidak diatur sendiri. Untuk mengatur satu media saja, buka \"Atur tampilan\" pada media tersebut." },
+    { name: "mediaSettings.autoplay", label: "Autoplay bawaan (video)", kind: "checkbox", group: "media", hint: "Putar media otomatis saat detail proyek dibuka. Browser dapat membatasi autoplay." },
+    { name: "mediaSettings.muted", label: "Mute bawaan (video)", kind: "checkbox", group: "media", hint: "Matikan suara agar autoplay lebih kompatibel di HP." },
     ...seoFields,
   ],
   services: [
@@ -105,6 +106,7 @@ export function toFormValues(type: ContentType, doc: Record<string, unknown> | n
       case "checkbox": out[f.name] = f.name === "mediaSettings.muted" ? v !== false : v === true; break;
       case "lines": out[f.name] = Array.isArray(v) ? v.map(String).join("\n") : ""; break;
       case "sources": out[f.name] = Array.isArray(v) ? v.map((s: { title?: string; url?: string }) => `${s.title ?? ""} | ${s.url ?? ""}`).join("\n") : ""; break;
+      case "mediaconfig": out[f.name] = JSON.stringify(Array.isArray(v) ? v : []); break;
       case "gallery": out[f.name] = Array.isArray(v) ? v.map(String).join("\n") : ""; break;
       case "ratio": out[f.name] = typeof v === "string" && (MEDIA_RATIOS as readonly string[]).includes(v) ? v : "auto"; break;
       case "date": out[f.name] = toDate(v); break;
@@ -171,6 +173,7 @@ function fieldValue(f: FieldDef, raw: FormValue): unknown {
     case "checkbox": return raw === true;
     case "lines": return splitLines(String(raw));
     case "gallery": return splitLines(String(raw)).map(cleanPastedUrl);
+    case "mediaconfig": return parseMediaConfig(String(raw));
     case "url":
     case "media": return typeof s === "string" ? cleanPastedUrl(s) : s;
     case "sources": return parseSources(String(raw));
@@ -198,6 +201,7 @@ export function buildPayload(type: ContentType, values: FormValues, initial: For
     const v = fieldValue(f, cur ?? "");
     if (initial === null && f.kind !== "checkbox" && isEmpty(f, v)) continue;
     if (initial !== null && (f.kind === "url" || f.kind === "media" || f.kind === "date") && isEmpty(f, v)) continue;
+    if (f.kind === "mediaconfig" && (v as unknown[]).length === 0 && initial === null) continue;
     if (initial !== null && f.name === "slug" && isEmpty(f, v)) continue;
     if (f.name === "category" || f.name === "progress") { if (v === "") continue; }
     if (Array.isArray(v) && (f.kind === "lines" || f.kind === "gallery") && initial === null && v.length === 0) continue;
@@ -210,6 +214,11 @@ export function buildPayload(type: ContentType, values: FormValues, initial: For
       if (v === "" && initial !== null) continue;
       bucket[b] = v;
     } else out[f.name] = v;
+  }
+  // Buang pengaturan milik media yang sudah dihapus/diganti, agar data tidak menumpuk.
+  if (Array.isArray(out.mediaConfig)) {
+    const urls = [cleanPastedUrl(String(values.cover ?? "")), ...splitLines(String(values.gallery ?? "")).map(cleanPastedUrl)].filter(Boolean);
+    out.mediaConfig = pruneMediaConfig(out.mediaConfig as MediaConfigItem[], urls);
   }
   // mediaSettings adalah objek strict: saat salah satu toggle berubah, kirim keduanya.
   if (out.mediaSettings) {
@@ -227,4 +236,13 @@ export function buildPayload(type: ContentType, values: FormValues, initial: For
   if (seo && initial === null && seo.noindex === false) delete seo.noindex;
   if (seo && Object.keys(seo).length === 0) delete out.seo;
   return out;
+}
+
+function parseMediaConfig(raw: string): MediaConfigItem[] {
+  try {
+    const v = JSON.parse(raw || "[]");
+    return Array.isArray(v) ? (v as MediaConfigItem[]).filter((x) => x && typeof x.url === "string") : [];
+  } catch {
+    return [];
+  }
 }

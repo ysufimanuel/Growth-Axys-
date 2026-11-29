@@ -102,3 +102,10 @@
 .adm-seo-row small { display: block; color: var(--adm-muted); overflow-wrap: anywhere; }
 .adm-seo-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
 .adm-seo-filter { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+
+/* ---------- Pengaturan per media ---------- */
+.adm-mset { border: 1px solid var(--adm-line); border-radius: 12px; background: rgba(255, 255, 255, .6); font-size: 13px; }
+.adm-mset > summary { padding: 8px 12px; min-height: 36px; cursor: pointer; font-weight: 700; color: var(--adm-blue-ink); }
+.adm-mset-dot { color: var(--adm-blue); }
+.adm-mset-body { display: grid; gap: 8px; padding: 0 12px 12px; }
+.adm-mset-body label:not(.adm-check) { font-size: 12.5px; font-weight: 700; }

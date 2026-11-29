@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type ClipboardEvent } from "react";
-import { cleanPastedUrl, mediaInfo, mediaKindLabel, MEDIA_RATIOS, RATIO_LABELS, ratioCss, type MediaRatio } from "../../lib/core/media";
+import { cleanPastedUrl, mediaInfo, mediaKindLabel, MEDIA_RATIOS, pruneMediaConfig, RATIO_LABELS, ratioCss, type MediaConfigItem, type MediaRatio } from "../../lib/core/media";
 import { Media } from "../Media";
 
 /** Lencana jenis media + petunjuk singkat; memberi tahu pengguna bahwa link dikenali. */
@@ -28,7 +28,58 @@ export function MediaPreview({ url, ratio, fallbackRatio = "16 / 10", alt = "Pra
   );
 }
 
+/** Pengaturan per media yang dibagikan editor ke cover dan tiap item galeri. */
+export interface PerMedia {
+  config: MediaConfigItem[];
+  defaults: { autoplay: boolean; muted: boolean; ratio: MediaRatio };
+  /** Semua URL media yang sedang dipakai (untuk membersihkan entri yatim). */
+  urls: string[];
+  onChange: (next: MediaConfigItem[]) => void;
+}
+
+/** Rasio efektif satu media: pengaturan khususnya, kalau tidak ada ikut bawaan. */
+export const effectiveRatio = (pm: PerMedia | undefined, url: string): MediaRatio | undefined => {
+  const c = pm?.config.find((x) => x.url === url)?.ratio;
+  return c && c !== "auto" ? c : pm?.defaults.ratio;
+};
+
+/** Atur rasio, autoplay, dan mute untuk SATU media. Kosong = ikut pengaturan bawaan proyek. */
+export function MediaItemSettings({ url, pm, disabled }: { url: string; pm: PerMedia; disabled: boolean }) {
+  const id = useId();
+  const clean = cleanPastedUrl(url);
+  const info = mediaInfo(clean);
+  const cur = pm.config.find((x) => x.url === clean);
+  const isVideo = info.kind === "video" || info.kind === "youtube" || (info.kind === "embed" && /vimeo/i.test(info.embedUrl));
+  const patch = (p: Partial<MediaConfigItem>) => {
+    const rest = pm.config.filter((x) => x.url !== clean);
+    pm.onChange(pruneMediaConfig([...rest, { ...(cur ?? { url: clean }), ...p, url: clean }], pm.urls));
+  };
+  const custom = Boolean(cur);
+  if (info.kind === "invalid" || info.kind === "link") return null;
+  return (
+    <details className="adm-mset">
+      <summary>Atur tampilan{custom ? <span className="adm-mset-dot" aria-label="memakai pengaturan khusus"> ●</span> : null}</summary>
+      <div className="adm-mset-body">
+        <label htmlFor={`${id}-r`}>Rasio media ini <span className="adm-hint">(bawaan: {pm.defaults.ratio === "auto" ? "otomatis" : pm.defaults.ratio})</span></label>
+        <select id={`${id}-r`} disabled={disabled} value={cur?.ratio ?? "auto"} onChange={(e) => patch({ ratio: e.target.value as MediaRatio })}>
+          <option value="auto">Bawaan</option>
+          {MEDIA_RATIOS.filter((r) => r !== "auto").map((r) => <option key={r} value={r}>{r} · {RATIO_LABELS[r]}</option>)}
+        </select>
+        {info.kind === "instagram" ? <p className="adm-hint">Pilih sesuai bentuk postingan: persegi 1:1, potret 4:5, Reels 9:16. Jika footer Instagram masih terlihat di bawah, pilih rasio yang lebih pendek; jika fotonya terpotong, pilih yang lebih tinggi.</p> : null}
+        {isVideo ? (
+          <>
+            <label className="adm-check"><input type="checkbox" disabled={disabled} checked={cur?.autoplay ?? pm.defaults.autoplay} onChange={(e) => patch({ autoplay: e.target.checked })} /> Autoplay</label>
+            <label className="adm-check"><input type="checkbox" disabled={disabled} checked={cur?.muted ?? pm.defaults.muted} onChange={(e) => patch({ muted: e.target.checked })} /> Mute</label>
+          </>
+        ) : info.kind === "instagram" ? <p className="adm-hint">Autoplay/mute tidak tersedia untuk Instagram (dikontrol Instagram).</p> : null}
+        {custom && !disabled ? <button type="button" className="adm-link" onClick={() => pm.onChange(pm.config.filter((x) => x.url !== clean))}>Kembalikan ke bawaan</button> : null}
+      </div>
+    </details>
+  );
+}
+
 interface UrlProps {
+  perMedia?: PerMedia;
   label: string;
   value: string;
   error?: string;
@@ -43,7 +94,7 @@ interface UrlProps {
 }
 
 /** Satu URL media: tempel link apa pun (foto, video, YouTube, Instagram). Link dirapikan otomatis saat ditempel. */
-export function MediaUrlField({ label, value, error, hint, placeholder, disabled, required, ratio, fallbackRatio, onChange }: UrlProps) {
+export function MediaUrlField({ label, value, error, hint, placeholder, disabled, required, ratio, fallbackRatio, perMedia, onChange }: UrlProps) {
   const id = useId();
   const onPaste = (e: ClipboardEvent<HTMLInputElement>) => {
     const text = e.clipboardData.getData("text");
@@ -61,7 +112,8 @@ export function MediaUrlField({ label, value, error, hint, placeholder, disabled
         {value && !disabled ? <button type="button" className="adm-btn adm-btn-sm" onClick={() => onChange("")}>Hapus</button> : null}
       </div>
       <KindBadge url={value} />
-      <MediaPreview url={value} ratio={ratio} fallbackRatio={fallbackRatio} />
+      <MediaPreview url={value} ratio={perMedia ? effectiveRatio(perMedia, cleanPastedUrl(value)) : ratio} fallbackRatio={fallbackRatio} />
+      {perMedia && value.trim() ? <MediaItemSettings url={value} pm={perMedia} disabled={disabled} /> : null}
       {hint ? <span id={`${id}-h`} className="adm-hint">{hint}</span> : <span id={`${id}-h`} />}
       {error ? <span className="adm-field-error" role="alert">{error}</span> : null}
     </div>
@@ -69,6 +121,7 @@ export function MediaUrlField({ label, value, error, hint, placeholder, disabled
 }
 
 interface GalleryProps {
+  perMedia?: PerMedia;
   label: string;
   value: string; // satu URL per baris (format penyimpanan tidak berubah)
   error?: string;
@@ -81,7 +134,7 @@ interface GalleryProps {
 const toRows = (v: string) => v.split("\n").map((l) => l.trim()).filter(Boolean);
 
 /** Galeri: daftar media dengan pratinjau, tambah satu per satu atau tempel banyak link sekaligus. */
-export function GalleryField({ label, value, error, hint, disabled, ratio, onChange }: GalleryProps) {
+export function GalleryField({ label, value, error, hint, disabled, ratio, perMedia, onChange }: GalleryProps) {
   const id = useId();
   const [draft, setDraft] = useState("");
   const rows = toRows(value);
@@ -108,7 +161,7 @@ export function GalleryField({ label, value, error, hint, disabled, ratio, onCha
         <ul className="adm-gallery" aria-labelledby={`${id}-l`}>
           {rows.map((url, i) => (
             <li key={`${url}-${i}`} className="adm-gallery-item">
-              <MediaPreview url={url} ratio={ratio} fallbackRatio="4 / 3" alt={`Media ${i + 1}`} compact />
+              <MediaPreview url={url} ratio={perMedia ? effectiveRatio(perMedia, url) : ratio} fallbackRatio="4 / 3" alt={`Media ${i + 1}`} compact />
               <div className="adm-gallery-meta">
                 <span className="adm-mkind is-ok" title={url}>#{i + 1} {mediaKindLabel(mediaInfo(url))}</span>
                 {!disabled ? (
@@ -119,6 +172,7 @@ export function GalleryField({ label, value, error, hint, disabled, ratio, onCha
                   </span>
                 ) : null}
               </div>
+              {perMedia ? <MediaItemSettings url={url} pm={perMedia} disabled={disabled} /> : null}
             </li>
           ))}
         </ul>

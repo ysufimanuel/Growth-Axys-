@@ -8,7 +8,7 @@ import type { RedirectRule } from "../lib/core/redirects.ts";
 import { legacyRedirects } from "../lib/core/legacy-redirects.ts";
 import { normalizeProject, readPublishStatus, toParagraphs, toMillis, normalizeArticle } from "../lib/core/normalize.ts";
 import { checkContent, isThinContent } from "../lib/core/content-checks.ts";
-import { mediaInfo, parseInstagram, cleanPastedUrl, ratioCss, imageOnly, isMediaRatio, instagramDefaultRatio } from "../lib/core/media.ts";
+import { resolveMedia, pruneMediaConfig, mediaInfo, parseInstagram, cleanPastedUrl, ratioCss, imageOnly, isMediaRatio, instagramDefaultRatio } from "../lib/core/media.ts";
 import { organizationJsonLd, serializeJsonLd } from "../lib/core/jsonld.ts";
 import { toFormValues, buildPayload, validateForm } from "../lib/core/content-fields.ts";
 
@@ -254,7 +254,7 @@ test("rasio: auto memakai bawaan konteks, pilihan admin menjadi aspect-ratio CSS
   assert.equal(ratioCss(undefined), undefined);
   assert.equal(ratioCss("4:5"), "4 / 5");
   assert.equal(ratioCss("9:16"), "9 / 16");
-  assert.equal(instagramDefaultRatio("post"), "4 / 5");
+  assert.equal(instagramDefaultRatio("post"), "1 / 1");
   assert.equal(instagramDefaultRatio("reel"), "9 / 16");
   assert.equal(isMediaRatio("16:9"), true);
   assert.equal(isMediaRatio("7:3"), false);
@@ -289,4 +289,39 @@ test("validateForm: media menerima link Instagram tanpa skema, menolak http dan 
   assert.ok(validateForm("projects", { ...base, cover: "http://a.id/x.jpg" }, { isSuper: false }).cover);
   assert.ok(validateForm("projects", { ...base, gallery: "https://a.id/1.jpg\nbukan-url" }, { isSuper: false }).gallery);
   assert.ok(validateForm("projects", { ...base, "mediaSettings.ratio": "7:3" }, { isSuper: false })["mediaSettings.ratio"]);
+});
+
+// ---------- Pengaturan per media ----------
+test("resolveMedia: pengaturan satu media menimpa bawaan, media lain tetap ikut bawaan", () => {
+  const defaults = { autoplay: false, muted: true, ratio: "auto" as const };
+  const config = [
+    { url: "https://youtu.be/dQw4w9WgXcQ", ratio: "16:9" as const, autoplay: true, muted: false },
+    { url: "https://www.instagram.com/p/DAbCdEfGhIj/", ratio: "1:1" as const },
+  ];
+  assert.deepEqual(resolveMedia(defaults, config, "https://youtu.be/dQw4w9WgXcQ"), { ratio: "16 / 9", autoplay: true, muted: false });
+  assert.deepEqual(resolveMedia(defaults, config, "https://www.instagram.com/p/DAbCdEfGhIj/"), { ratio: "1 / 1", autoplay: false, muted: true });
+  assert.deepEqual(resolveMedia(defaults, config, "https://a.id/x.jpg"), { ratio: undefined, autoplay: false, muted: true });
+  assert.equal(resolveMedia({ ...defaults, ratio: "4:3" }, config, "https://a.id/x.jpg").ratio, "4 / 3");
+});
+
+test("pruneMediaConfig membuang media yang sudah dihapus dan entri tanpa penyimpangan", () => {
+  const out = pruneMediaConfig([
+    { url: "https://a.id/1.jpg", ratio: "auto" },
+    { url: "https://a.id/2.jpg", ratio: "4:5" },
+    { url: "https://a.id/gone.jpg", ratio: "1:1" },
+    { url: "https://a.id/2.jpg", ratio: "9:16" },
+  ], ["https://a.id/1.jpg", "https://a.id/2.jpg"]);
+  assert.deepEqual(out, [{ url: "https://a.id/2.jpg", ratio: "4:5" }]);
+});
+
+test("editor: pengaturan per media tersimpan sebagai array dan roundtrip", () => {
+  const doc = { title: "X", cover: "https://youtu.be/dQw4w9WgXcQ", gallery: ["https://a.id/1.jpg"], mediaConfig: [{ url: "https://youtu.be/dQw4w9WgXcQ", ratio: "16:9", autoplay: true }] };
+  const init = toFormValues("projects", doc);
+  assert.deepEqual(JSON.parse(String(init.mediaConfig)), doc.mediaConfig);
+  const next = JSON.stringify([...doc.mediaConfig, { url: "https://a.id/1.jpg", ratio: "1:1" }, { url: "https://a.id/dihapus.jpg", ratio: "4:5" }]);
+  const payload = buildPayload("projects", { ...init, mediaConfig: next }, init, { isSuper: false });
+  assert.deepEqual(payload.mediaConfig, [{ url: "https://youtu.be/dQw4w9WgXcQ", ratio: "16:9", autoplay: true }, { url: "https://a.id/1.jpg", ratio: "1:1" }]);
+  assert.equal(normalizeProject("a", { title: "X", ...doc }).mediaConfig[0]!.autoplay, true);
+  // create tanpa pengaturan khusus tidak mengirim mediaConfig
+  assert.equal("mediaConfig" in buildPayload("projects", { ...toFormValues("projects", null), title: "B" }, null, { isSuper: false }), false);
 });
