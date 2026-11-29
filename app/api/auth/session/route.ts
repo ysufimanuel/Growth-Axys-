@@ -2,12 +2,13 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { adminAuth } from "../../../../lib/server/firebase-admin";
 import { loadActor, SESSION_COOKIE } from "../../../../lib/server/auth";
+import { CSRF_HEADER, isCookieRequestAllowed } from "../../../../lib/core/csrf";
 import { writeAudit } from "../../../../lib/server/audit";
 import { clientIp, handle, HttpError, json, rateLimit, readBody } from "../../../../lib/server/http";
 
 export const runtime = "nodejs";
 
-const SESSION_MS = 5 * 24 * 60 * 60 * 1000;
+const SESSION_MS = 8 * 60 * 60 * 1000;
 const RECENT_SIGNIN_S = 5 * 60;
 
 /** Tukar Firebase ID token menjadi session cookie HttpOnly untuk gerbang halaman /admin. */
@@ -30,7 +31,7 @@ export const POST = handle(async (req: Request) => {
   (await cookies()).set(SESSION_COOKIE, cookie, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    sameSite: "strict",
     path: "/",
     maxAge: SESSION_MS / 1000,
   });
@@ -38,7 +39,15 @@ export const POST = handle(async (req: Request) => {
   return json({ ok: true, role: actor.role });
 });
 
-export const DELETE = handle(async () => {
+export const DELETE = handle(async (req: Request) => {
+  const allowed = isCookieRequestAllowed({
+    method: req.method,
+    origin: req.headers.get("origin"),
+    host: req.headers.get("host"),
+    secFetchSite: req.headers.get("sec-fetch-site"),
+    customHeader: req.headers.get(CSRF_HEADER),
+  });
+  if (!allowed) throw new HttpError(403, "Permintaan lintas-situs ditolak.");
   (await cookies()).delete(SESSION_COOKIE);
   return json({ ok: true });
 });
