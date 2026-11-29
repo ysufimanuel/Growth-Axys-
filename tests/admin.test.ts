@@ -36,7 +36,10 @@ test("CSRF: metode aman lolos; POST wajib header kustom + same-origin", () => {
   assert.ok(!isCookieRequestAllowed({ ...base, method: "PATCH", secFetchSite: "cross-site" }));
   assert.ok(isCookieRequestAllowed({ ...base, method: "PATCH", secFetchSite: "same-origin", origin: null }));
   assert.equal(readCookie("a=1; pg_session=abc%3D; b=2", "pg_session"), "abc=");
+  assert.equal(readCookie("pg_session=%E0%A4%A", "pg_session"), undefined);
   assert.equal(readCookie(null, "x"), undefined);
+  assert.ok(!isCookieRequestAllowed({ ...base, method: "DELETE", customHeader: null }));
+  assert.ok(isCookieRequestAllowed({ ...base, method: "DELETE" }));
 });
 
 const rows: ListRow[] = [
