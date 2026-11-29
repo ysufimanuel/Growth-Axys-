@@ -6,6 +6,8 @@ import { FIELDS } from "../../../../../../../lib/core/content-fields";
 import { contentTypeOr404, requirePageActor } from "../../../../../../../lib/server/admin-page";
 import { getContent } from "../../../../../../../lib/server/content-service";
 import { HttpError } from "../../../../../../../lib/server/http";
+import { MediaPreview } from "../../../../../../../components/admin/MediaFields";
+import { isMediaRatio } from "../../../../../../../lib/core/media";
 import { LiquidGlass } from "../../../../../../../components/admin/liquid-glass";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +36,19 @@ export default async function PreviewPage({ params }: { params: Promise<{ type: 
           const v = get(doc, f.name);
           if (v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0)) return null;
           const text = Array.isArray(v) ? v.map((x) => (typeof x === "object" ? `${(x as { title?: string }).title} — ${(x as { url?: string }).url}` : String(x))).join("\n") : f.kind === "date" ? new Date(v as number).toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta" }) : String(v);
+          const ratioRaw = get(doc, "mediaSettings.ratio");
+          const ratio = isMediaRatio(ratioRaw) ? ratioRaw : "auto";
+          if (f.kind === "media" || f.kind === "gallery") {
+            const urls = Array.isArray(v) ? (v as string[]) : [String(v)];
+            return (
+              <section key={f.name}>
+                <h2 style={{ fontSize: 13, color: "var(--adm-muted)" }}>{f.label}</h2>
+                <div style={{ display: "grid", gap: 10, gridTemplateColumns: f.kind === "gallery" ? "repeat(auto-fill, minmax(150px, 1fr))" : "1fr", maxWidth: 520 }}>
+                  {urls.map((u, i) => <MediaPreview key={`${u}-${i}`} url={u} ratio={f.name === "seo.ogImage" ? undefined : ratio} fallbackRatio={f.kind === "gallery" ? "4 / 3" : "16 / 10"} compact={f.kind === "gallery"} />)}
+                </div>
+              </section>
+            );
+          }
           return (
             <section key={f.name}>
               <h2 style={{ fontSize: 13, color: "var(--adm-muted)" }}>{f.label}</h2>

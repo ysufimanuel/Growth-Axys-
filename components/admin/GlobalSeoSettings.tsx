@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { adminFetch } from "./api";
 import { LiquidGlass } from "../../components/admin/liquid-glass";
+import { CharCounter, SerpPreview } from "./SeoTools";
 
 type Settings = { title: string; description: string; ogImage: string; index: boolean; follow: boolean };
 const empty: Settings = { title: "", description: "", ogImage: "", index: true, follow: true };
@@ -36,8 +37,9 @@ export function GlobalSeoSettings() {
   if (loading) return <p role="status">Memuat pengaturan SEO…</p>;
   return <LiquidGlass as="form" className="adm-card adm-global-seo" onSubmit={save}>
     <div><h2>Metadata situs</h2><p>Nilai kosong memakai default dari konfigurasi situs. Pengaturan ini berlaku sebagai metadata dasar, bukan pengganti SEO tiap halaman.</p></div>
-    <label>Judul situs<input maxLength={120} value={value.title} onChange={(e) => setValue({ ...value, title: e.target.value })} placeholder="PT Pillarians Group" /></label>
-    <label>Deskripsi situs<textarea rows={4} maxLength={300} value={value.description} onChange={(e) => setValue({ ...value, description: e.target.value })} placeholder="Deskripsi singkat perusahaan" /></label>
+    <SerpPreview title={value.title} description={value.description} path="" />
+    <label>Judul situs <CharCounter length={value.title.trim().length} ideal={[30, 60]} max={120} /><input maxLength={120} value={value.title} onChange={(e) => setValue({ ...value, title: e.target.value })} placeholder="PT Pillarians Group" /></label>
+    <label>Deskripsi situs <CharCounter length={value.description.trim().length} ideal={[110, 160]} max={300} /><textarea rows={4} maxLength={300} value={value.description} onChange={(e) => setValue({ ...value, description: e.target.value })} placeholder="Deskripsi singkat perusahaan" /></label>
     <label>Gambar Open Graph (URL HTTPS)<input type="url" value={value.ogImage} onChange={(e) => setValue({ ...value, ogImage: e.target.value })} placeholder="https://…" /></label>
     <fieldset><legend>Pengindeksan mesin pencari</legend>
       <label className="adm-check"><input type="checkbox" checked={value.index} onChange={(e) => setValue({ ...value, index: e.target.checked })} /> Izinkan mesin pencari mengindeks situs (index)</label>
