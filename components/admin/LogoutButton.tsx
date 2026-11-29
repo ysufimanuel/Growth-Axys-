@@ -8,7 +8,7 @@ export function LogoutButton() {
   async function logout() {
     setBusy(true);
     try {
-      await fetch("/api/auth/session", { method: "DELETE", credentials: "same-origin" });
+      await fetch("/api/auth/session", { method: "DELETE", credentials: "same-origin", headers: { "X-Admin-Request": "1" } });
     } finally {
       window.location.assign("/admin/login");
     }
